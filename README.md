@@ -12,6 +12,8 @@ Order a coffee from your seat, and the café brings it to you. A school project:
 
 ## Run it
 
+You need Node 24 or newer (`node --version`); Node 26 LTS is what this was built with. The server runs its TypeScript files directly, which older Node versions can't.
+
 ```bash
 npm install                        # once, at the root
 npm run dev -w @shoot/server       # the server, on port 4000
@@ -64,9 +66,9 @@ The maps on Android need a Google Maps API key; the iPhone uses Apple Maps witho
 
 ## Demo day
 
-On demo day nothing depends on the Wi-Fi: the laptop runs the server, and an HTTPS tunnel (ngrok, fixed address `https://chance-clean-petted.ngrok-free.dev`) makes it reachable from both phones, also on mobile data. All builds have that address inside: no `npx expo start` needed.
+On demo day nothing depends on the Wi-Fi: the laptop runs the server, and an HTTPS tunnel (ngrok, with a fixed address) makes it reachable from both phones, also on mobile data. All builds have that address inside: no `npx expo start` needed.
 
-**Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git).
+**Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git). Claim your free fixed address under Domains, then put it in `server/.env.local` as `TUNNEL_URL=https://<your-address>.ngrok-free.dev`. The same address goes in the `demo` profile of `apps/customer/eas.json` and `apps/seller/eas.json` (`EXPO_PUBLIC_API_URL`), and in the iPhone commands below. They still hold the address of the account that made the last demo builds.
 
 **The builds** (rebuild the iPhone one at most 7 days before the demo: a free Apple account's apps stop opening after that):
 
@@ -76,18 +78,18 @@ cd apps/seller && npx eas-cli@latest build --profile demo --platform android
 cd apps/customer && npx eas-cli@latest build --profile demo --platform android
 
 # iPhone: plugged in by cable, trusted in Settings → General → VPN & Device Management.
-cd apps/customer && EXPO_PUBLIC_API_URL=https://chance-clean-petted.ngrok-free.dev npx expo run:ios --device --configuration Release
-cd apps/seller && EXPO_PUBLIC_API_URL=https://chance-clean-petted.ngrok-free.dev npx expo run:ios --device --configuration Release
+cd apps/customer && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --device --configuration Release
+cd apps/seller && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --device --configuration Release
 ```
 
 **On the day,** two terminals:
 
 ```bash
 npm run start -w @shoot/server    # the server (prints the SMS code and the seller sign-in)
-npm run tunnel -w @shoot/server   # the tunnel; keep it open
+npm run tunnel -w @shoot/server   # the tunnel to TUNNEL_URL; keep it open
 ```
 
-Check the tunnel: `https://chance-clean-petted.ngrok-free.dev/config` in a browser answers `{"payments":…}` (ngrok shows a warning page first in browsers; the apps don't see it).
+Check the tunnel: `<your TUNNEL_URL>/config` in a browser answers `{"payments":…}` (ngrok shows a warning page first in browsers; the apps don't see it).
 
 ## Final test checklist
 

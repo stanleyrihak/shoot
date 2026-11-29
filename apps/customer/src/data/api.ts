@@ -8,8 +8,8 @@ import { OutOfRangeError } from '@/data/use-check-range';
 
 /**
  * Every call to the server, in one file. Screens and hooks call these functions and never
- * see URLs or HTTP: when the real backend arrives, only this file (and http.ts) change.
- * The endpoints are described in server/API.md.
+ * see URLs or HTTP: when the API changes, only this file (and http.ts) change.
+ * The endpoints are described in server/README.md.
  */
 
 // ── Server ───────────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@ export function changePhone(phone: string, code: string) {
   return request<User>('/me/phone', { method: 'POST', json: { phone, code } });
 }
 
-/** Profile: sign out on the server too (it also stops push notifications). */
+/** Profile: sign out on the server too, so the token stops working there. */
 export function signOut() {
   return request<void>('/auth/sign-out', { method: 'POST' });
 }
@@ -224,7 +224,7 @@ function toAppError(error: unknown): unknown {
 /**
  * 2.8 "Confirm payment", step 1: uploads the photos, then the server checks the order and
  * reserves the money. Nothing is charged yet. Returns the new order's id and the secret
- * Stripe's payment sheet needs (null with the test server's fake payments).
+ * Stripe's payment sheet needs (null with the server's fake payments).
  */
 export async function startOrder(
   input: PlaceOrderInput,

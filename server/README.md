@@ -21,8 +21,10 @@ Put them in `server/.env.local` (git ignores it) or on the command line.
 | `PORT` | `4000` | The port. |
 | `DATA_DIR` | `server/data` | The database file and uploaded photos. |
 | `SMS_CODE` | `123456` | The code every number gets. Empty gives random codes, printed in the terminal. |
-| `STRIPE_SECRET_KEY` | | A Stripe test key (`sk_test_…`). Without it, payments are fake and card `card-0002` declines. |
+| `STRIPE_SECRET_KEY` | | A Stripe test key (`sk_test_…`). Without it, payments are fake and every payment from the app goes through. |
+| `STRIPE_PUBLISHABLE_KEY` | | The matching `pk_test_…` key. `GET /config` hands it to the app for Stripe's payment sheet. |
 | `NODE_ENV` | | `production` turns off the `/dev` routes and SVG uploads. |
+| `TUNNEL_URL` | | The fixed ngrok address for `npm run tunnel` (one is free: dashboard.ngrok.com → Domains). Without it, ngrok picks a random address. |
 
 ### Accounts for testing
 
@@ -113,7 +115,7 @@ Placing an order takes two calls, because the customer pays in between:
 | `sold_out` | 409 | An item is sold out or not on the menu. Adds `itemIds`. |
 | `not_a_spot` | 422 | The spot code isn't this café's. |
 
-`POST /orders/:id/confirm` answers 402 `payment_declined` if the money isn't held (fake: card `card-0002`).
+`POST /orders/:id/confirm` answers 402 `payment_declined` if the money isn't held. With fake payments that only happens for `"methodId": "card-0002"`, which the app never sends: test a decline with curl or the server tests.
 
 | Request | Answer |
 |---|---|
