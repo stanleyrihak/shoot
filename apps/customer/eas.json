@@ -18,7 +18,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://chance-clean-petted.ngrok-free.dev"
+        "EXPO_PUBLIC_API_URL": "https://abby-palaeological-hushfully.ngrok-free.dev"
       }
     }
   }

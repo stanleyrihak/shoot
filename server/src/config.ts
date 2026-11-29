@@ -5,6 +5,13 @@ const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 
 export type Config = ReturnType<typeof loadConfig>;
 
+/** "abc.ngrok-free.dev" becomes "https://abc.ngrok-free.dev"; an empty value stays unset. */
+function withHttps(address: string | undefined) {
+  const trimmed = address?.trim().replace(/\/+$/, '');
+  if (!trimmed) return undefined;
+  return trimmed.includes('://') ? trimmed : `https://${trimmed}`;
+}
+
 /**
  * Everything the server reads from the environment, in one place, with development defaults.
  * Tests call it with `{}` to get the defaults without whatever is set on the computer.
@@ -29,7 +36,10 @@ export function loadConfig(env: Record<string, string | undefined>) {
     stripePublishableKey: env.STRIPE_PUBLISHABLE_KEY || undefined,
     /** The /dev routes (sell out an item, move the cafés) exist only outside production. */
     devRoutes: env.NODE_ENV !== 'production',
-    /** The fixed HTTPS address for `npm run tunnel` (scripts/tunnel.ts). Not used by the server. */
-    tunnelUrl: env.TUNNEL_URL || undefined,
+    /**
+     * The fixed HTTPS address for `npm run tunnel` (scripts/tunnel.ts). Not used by the server.
+     * "abc.ngrok-free.dev" and "https://abc.ngrok-free.dev" both work.
+     */
+    tunnelUrl: withHttps(env.TUNNEL_URL),
   };
 }

@@ -68,7 +68,7 @@ The maps on Android need a Google Maps API key; the iPhone uses Apple Maps witho
 
 On demo day nothing depends on the Wi-Fi: the laptop runs the server, and an HTTPS tunnel (ngrok, with a fixed address) makes it reachable from both phones, also on mobile data. All builds have that address inside: no `npx expo start` needed.
 
-**Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git). Claim your free fixed address under Domains, then put it in `server/.env.local` as `TUNNEL_URL=https://<your-address>.ngrok-free.dev`. The same address goes in the `demo` profile of `apps/customer/eas.json` and `apps/seller/eas.json` (`EXPO_PUBLIC_API_URL`), and in the iPhone commands below. They still hold the address of the account that made the last demo builds.
+**Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git). Claim your free fixed address under Domains, then put it in `server/.env.local` as `TUNNEL_URL=https://<your-address>.ngrok-free.dev`. The same address goes in the `demo` profile of `apps/customer/eas.json` and `apps/seller/eas.json` (`EXPO_PUBLIC_API_URL`), and in the iPhone commands below. Rebuild the demo apps after changing it: the address is inside each build.
 
 **The builds** (rebuild the iPhone one at most 7 days before the demo: a free Apple account's apps stop opening after that):
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { loadConfig } from '../src/config.ts';
 import { createTestApp, send } from './helpers.ts';
 
 test('config says fake without a Stripe key', async () => {
@@ -26,4 +27,12 @@ test('config says stripe with a null key when only the secret key is set', async
   const { app } = createTestApp({ STRIPE_SECRET_KEY: 'sk_test_x' });
   const response = await send(app, 'GET', '/config');
   assert.deepEqual(await response.json(), { payments: 'stripe', stripePublishableKey: null });
+});
+
+test('the tunnel address gets https:// when it has none, and no trailing slash', () => {
+  const https = 'https://abc.ngrok-free.dev';
+  assert.equal(loadConfig({ TUNNEL_URL: 'abc.ngrok-free.dev' }).tunnelUrl, https);
+  assert.equal(loadConfig({ TUNNEL_URL: 'https://abc.ngrok-free.dev/' }).tunnelUrl, https);
+  assert.equal(loadConfig({ TUNNEL_URL: ' ' }).tunnelUrl, undefined);
+  assert.equal(loadConfig({}).tunnelUrl, undefined);
 });
