@@ -5,6 +5,14 @@ export type Coordinates = {
 
 export type CafeCategory = 'coffee' | 'pastry' | 'lunch';
 
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/**
+ * A café's week: per day when it opens and closes ("07:30", "18:00"; closing may be "24:00"),
+ * or null when it's closed that day. The server decides `isOpen` from it.
+ */
+export type OpeningHours = Record<Weekday, { opens: string; closes: string } | null>;
+
 export type Cafe = {
   id: string;
   name: string;
@@ -32,6 +40,10 @@ export type Cafe = {
    * False for the test cafés, whose orders are paid to Shoot.
    */
   hasServiceFee: boolean;
+  /** `draft` while a café that signed up sets up (only its seller sees it), then `live`. */
+  status: 'draft' | 'live';
+  /** Null for a café without hours (the test cafés): it's open while `isOpen` says so. */
+  openingHours: OpeningHours | null;
 };
 
 /** Tabs on the café menu. Not the same as CafeCategory: the menu has Tea, the Home filter doesn't. */
