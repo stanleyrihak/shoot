@@ -8,7 +8,13 @@ import { CafeCard } from '@/components/cafe-card';
 import { LocationIllustration } from '@/components/location-illustration';
 import { OrderAgain } from '@/components/order-again';
 import { SearchField } from '@/components/search-field';
-import { CAFE_FILTERS, type CafeFilterId, filterCafes, searchCafes } from '@/data/cafe-filters';
+import {
+  CAFE_FILTERS,
+  type CafeFilterId,
+  filterCafes,
+  searchCafes,
+  unavailableReason,
+} from '@/data/cafe-filters';
 import { type NearbyCafe, useMenuItems, useNearbyCafes } from '@/data/queries';
 
 export default function HomeScreen() {
@@ -42,9 +48,10 @@ export default function HomeScreen() {
 
   // Derived during render from `cafes` and `filter`, never stored in state,
   // so it can't fall out of sync when the cafés reload.
-  const visible = searchCafes(filterCafes(cafes, filter, new Date()), query, menuItems.data ?? []);
-  const inRange = visible.filter((cafe) => cafe.inRange);
-  const outOfRange = visible.filter((cafe) => !cafe.inRange);
+  const visible = searchCafes(filterCafes(cafes, filter), query, menuItems.data ?? []);
+  // Available: you can order now. Unavailable: closed, paused, or too far; each card says which.
+  const available = visible.filter((cafe) => unavailableReason(cafe) === null);
+  const unavailable = visible.filter((cafe) => unavailableReason(cafe) !== null);
   // 3.1: judged on all cafés, not the filtered ones. A filter that hides the close cafés
   // doesn't mean nobody can deliver.
   const noneInRange = cafes.every((cafe) => !cafe.inRange);
@@ -78,11 +85,8 @@ export default function HomeScreen() {
         <FilterChips selected={filter} onSelect={setFilter} />
 
         <View style={{ gap: 24, marginTop: 16 }}>
-          <CafeGroup title="In range · can deliver to you" cafes={inRange} />
-          <CafeGroup
-            title={noneInRange ? 'Nearby · browse only' : 'Out of range · browse only'}
-            cafes={outOfRange}
-          />
+          <CafeGroup title="Available" cafes={available} />
+          <CafeGroup title="Unavailable" cafes={unavailable} />
           {visible.length === 0 && (
             <ThemedText type="body" color="ink2" style={{ textAlign: 'center' }}>
               {!searching

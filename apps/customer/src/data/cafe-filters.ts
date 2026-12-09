@@ -1,5 +1,7 @@
 import type { Cafe, CafeCategory, MenuItem } from '@shoot/shared';
 
+import type { NearbyCafe } from '@/data/queries';
+
 export type CafeFilterId = 'all' | CafeCategory | 'open';
 
 /** The chips on the home screen, in display order. Add a filter here, not in the JSX. */
@@ -11,31 +13,31 @@ export const CAFE_FILTERS: { id: CafeFilterId; label: string }[] = [
   { id: 'open', label: 'Open now' },
 ];
 
-/**
- * The cafés that match a filter. Generic so a list of NearbyCafe stays NearbyCafe.
- * `now` is a parameter so the result doesn't depend on hidden state, and is easy to test.
- */
-export function filterCafes<T extends Cafe>(cafes: T[], filter: CafeFilterId, now: Date): T[] {
+/** The cafés that match a filter. Generic so a list of NearbyCafe stays NearbyCafe. */
+export function filterCafes<T extends Cafe>(cafes: T[], filter: CafeFilterId): T[] {
   switch (filter) {
     case 'all':
       return cafes;
     case 'open':
-      return cafes.filter((cafe) => isOpen(cafe, now));
+      // The server knows: the seller opens the café, and it closes at its closing time.
+      return cafes.filter((cafe) => cafe.isOpen);
     default:
       return cafes.filter((cafe) => cafe.categories.includes(filter));
   }
 }
 
+/** Why you can't order from a café right now. */
+export type Unavailable = 'closed' | 'paused' | 'out-of-range';
+
 /**
- * The mock data only has a closing time, so "open" means "not closed yet today".
- * A café closing after midnight ("01:00") would count as closed; real opening hours
- * from a backend would fix that.
+ * Null when you can order from the café now. Otherwise the one reason to show: closed
+ * first (nothing else matters then), then paused, then too far away.
  */
-function isOpen(cafe: Cafe, now: Date): boolean {
-  const [hours, minutes] = cafe.openUntil.split(':').map(Number);
-  const closesAt = hours * 60 + minutes;
-  const current = now.getHours() * 60 + now.getMinutes();
-  return current < closesAt;
+export function unavailableReason(cafe: NearbyCafe): Unavailable | null {
+  if (!cafe.isOpen) return 'closed';
+  if (cafe.isPaused) return 'paused';
+  if (!cafe.inRange) return 'out-of-range';
+  return null;
 }
 
 /**

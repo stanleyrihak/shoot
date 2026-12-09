@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '@/components/icon-button';
 import { MenuRow } from '@/components/menu-row';
 import { SectionTabs } from '@/components/section-tabs';
+import { unavailableReason } from '@/data/cafe-filters';
 import { type NearbyCafe, useMenu, useNearbyCafe } from '@/data/queries';
 import { useCart } from '@/providers/cart-provider';
 import { formatClockTime, formatDistance, formatItemCount, formatPrice } from '@/utils/format';
@@ -72,20 +73,27 @@ function CafeMenu({ cafe }: { cafe: NearbyCafe }) {
   // The cart's café, for the "Start a new cart?" question.
   const { cafe: cartCafe } = useNearbyCafe(cart.cafeId ?? '');
 
-  // null means "the first section", which isn't known until the menu loads.
-  const [pickedSection, setPickedSection] = useState<MenuSection | null>(null);
+  // "All" first: the whole menu, under section headings. The other tabs filter it.
+  const [section, setSection] = useState<MenuSection | 'all'>('all');
 
   const items = menu.data ?? [];
   // Only sections with something in them get a tab, in the café's own order.
   const sections = [...new Set(items.map((item) => item.section))];
-  const section = pickedSection ?? sections[0];
-  const visible = items.filter((item) => item.section === section);
+  const shownSections = section === 'all' ? sections : [section];
 
   const cartIsHere = cart.cafeId === cafe.id && cart.itemCount > 0;
 
+  const unavailable = unavailableReason(cafe);
+
   function blockedReason(item: MenuItem) {
     if (item.soldOut) return `${item.name} is sold out`;
-    if (!cafe.inRange) return `Can’t add ${item.name}: you’re out of delivery range`;
+    if (unavailable === 'closed') return `Can’t add ${item.name}: ${cafe.name} is closed`;
+    if (unavailable === 'paused') {
+      return `Can’t add ${item.name}: ${cafe.name} isn’t taking orders right now`;
+    }
+    if (unavailable === 'out-of-range') {
+      return `Can’t add ${item.name}: you’re out of delivery range`;
+    }
     return undefined;
   }
 
@@ -145,7 +153,21 @@ function CafeMenu({ cafe }: { cafe: NearbyCafe }) {
         <View style={{ paddingHorizontal: GUTTER, paddingTop: 20, gap: 16 }}>
           <MenuHeader cafe={cafe} />
 
-          {!cafe.inRange && (
+          {unavailable === 'closed' && (
+            <Banner
+              tone="warn"
+              title={`${cafe.name} is closed`}
+              text="You can look around. You can order once it opens again."
+            />
+          )}
+          {unavailable === 'paused' && (
+            <Banner
+              tone="warn"
+              title={`${cafe.name} isn’t taking orders right now`}
+              text="You can look around. Try again in a few minutes."
+            />
+          )}
+          {unavailable === 'out-of-range' && (
             <Banner
               tone="warn"
               title="You’re out of delivery range"
@@ -165,24 +187,42 @@ function CafeMenu({ cafe }: { cafe: NearbyCafe }) {
           ) : (
             <>
               <SectionTabs
-                tabs={sections.map((id) => ({ id, label: SECTION_LABELS[id] }))}
+                tabs={[
+                  { id: 'all' as const, label: 'All' },
+                  ...sections.map((id) => ({ id, label: SECTION_LABELS[id] })),
+                ]}
                 selected={section}
-                onSelect={setPickedSection}
+                onSelect={setSection}
                 gutter={GUTTER}
                 accessibilityLabel="Menu"
               />
-              <View style={{ marginTop: -8 }}>
-                {visible.map((item, index) => (
-                  <MenuRow
-                    key={item.id}
-                    item={item}
-                    quantity={cart.quantityOf(item.id)}
-                    blockedReason={blockedReason(item)}
-                    onAdd={() => handleAdd(item)}
-                    isLast={index === visible.length - 1}
-                  />
-                ))}
-              </View>
+              {shownSections.map((id) => {
+                const inSection = items.filter((item) => item.section === id);
+                return (
+                  <View key={id} style={{ marginTop: -8 }}>
+                    {section === 'all' && (
+                      <ThemedText
+                        type="title"
+                        weight="bold"
+                        accessibilityRole="header"
+                        style={{ marginTop: 16, marginBottom: 4 }}
+                      >
+                        {SECTION_LABELS[id]}
+                      </ThemedText>
+                    )}
+                    {inSection.map((item, index) => (
+                      <MenuRow
+                        key={item.id}
+                        item={item}
+                        quantity={cart.quantityOf(item.id)}
+                        blockedReason={blockedReason(item)}
+                        onAdd={() => handleAdd(item)}
+                        isLast={index === inSection.length - 1}
+                      />
+                    ))}
+                  </View>
+                );
+              })}
             </>
           )}
         </View>

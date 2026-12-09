@@ -59,6 +59,12 @@ export const Colors = {
   mapPark: '#CCB475', // olive 30% + sand
   mapHalo: 'rgba(208, 98, 36, 0.22)', // orange at 22%
 
+  // Order status badges: each outcome its own tint, with an icon so it doesn't rely on colour.
+  badgeDone: 'rgba(138, 134, 53, 0.22)', // olive at 22%: delivered
+  badgeLive: 'rgba(208, 98, 36, 0.18)', // orange at 18%: waiting, preparing, on the way
+  badgeFailed: 'rgba(174, 67, 30, 0.16)', // rust at 16%: declined, not accepted
+  badgeNeutral: 'rgba(74, 44, 30, 0.08)', // brown at 8%: cancelled by you
+
   splashBg: Palette.orange,
   onSplash: Palette.cream,
 } as const;

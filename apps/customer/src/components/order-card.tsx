@@ -1,5 +1,5 @@
 import type { Order } from '@shoot/shared';
-import { ThemedText, Radius, Shadow, useTheme } from '@shoot/ui';
+import { Icon, Radius, Shadow, ThemedText, useTheme } from '@shoot/ui';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -123,27 +123,57 @@ export function PastOrderRow({ order }: { order: Order }) {
           {formatPrice(order.totalCents)}
         </ThemedText>
       </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          height: 28,
-          paddingHorizontal: 12,
-          borderRadius: Radius.pill,
-          backgroundColor: theme.surface2,
-        }}
-      >
-        {/* Green for delivered; orders that ended early (declined, not accepted) get no dot. */}
-        {order.status === 'delivered' && (
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.success }} />
-        )}
-        <ThemedText type="caption" weight="semibold">
-          {STATUS_LABEL[order.status]}
-        </ThemedText>
-      </View>
+      <StatusBadge status={order.status} />
     </View>
   );
+}
+
+/** How the order ended (or where it is), as a tinted pill with an icon. */
+function StatusBadge({ status }: { status: Order['status'] }) {
+  const theme = useTheme();
+  const look = {
+    delivered: {
+      background: theme.badgeDone,
+      mark: <Icon name="check" size="xs" color="success" bold />,
+    },
+    declined: {
+      background: theme.badgeFailed,
+      mark: <Icon name="x" size="xs" color="error" bold />,
+    },
+    expired: {
+      background: theme.badgeFailed,
+      mark: <Icon name="x" size="xs" color="error" bold />,
+    },
+    cancelled: { background: theme.badgeNeutral, mark: null },
+    received: { background: theme.badgeLive, mark: <LiveDot /> },
+    preparing: { background: theme.badgeLive, mark: <LiveDot /> },
+    'on-the-way': { background: theme.badgeLive, mark: <LiveDot /> },
+  }[status];
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        height: 28,
+        paddingHorizontal: 10,
+        // Half the height: Android can draw a far larger radius square.
+        borderRadius: 14,
+        backgroundColor: look.background,
+      }}
+    >
+      {look.mark}
+      <ThemedText type="caption" weight="semibold" color={status === 'cancelled' ? 'ink2' : 'ink'}>
+        {STATUS_LABEL[status]}
+      </ThemedText>
+    </View>
+  );
+}
+
+function LiveDot() {
+  const theme = useTheme();
+  return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }} />;
 }
 
 function Thumb({ image }: { image: number | string }) {
