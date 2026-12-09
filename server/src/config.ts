@@ -5,6 +5,9 @@ const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 
 export type Config = ReturnType<typeof loadConfig>;
 
+/** The test sellers' password when SEED_SELLER_PASSWORD isn't set. */
+export const DEFAULT_SEED_SELLER_PASSWORD = '1234';
+
 /** "abc.ngrok-free.dev" becomes "https://abc.ngrok-free.dev"; an empty value stays unset. */
 function withHttps(address: string | undefined) {
   const trimmed = address?.trim().replace(/\/+$/, '');
@@ -17,6 +20,7 @@ function withHttps(address: string | undefined) {
  * Tests call it with `{}` to get the defaults without whatever is set on the computer.
  */
 export function loadConfig(env: Record<string, string | undefined>) {
+  const production = env.NODE_ENV === 'production';
   return {
     port: Number(env.PORT ?? 4000),
     /** Where the SQLite file and uploaded photos live. Deleting it resets everything. */
@@ -36,6 +40,14 @@ export function loadConfig(env: Record<string, string | undefined>) {
     stripePublishableKey: env.STRIPE_PUBLISHABLE_KEY || undefined,
     /** The /dev routes (sell out an item, move the cafés) exist only outside production. */
     devRoutes: env.NODE_ENV !== 'production',
+    /**
+     * Development: the password of the test sellers (seller@shoot.com, seller2@…, seller3@…).
+     * Every start applies it (db/open.ts), so changing it needs no reset. Production has no
+     * test sellers: create real ones with scripts/create-seller.ts.
+     */
+    seedSellerPassword: production
+      ? undefined
+      : env.SEED_SELLER_PASSWORD || DEFAULT_SEED_SELLER_PASSWORD,
     /**
      * The fixed HTTPS address for `npm run tunnel` (scripts/tunnel.ts). Not used by the server.
      * "abc.ngrok-free.dev" and "https://abc.ngrok-free.dev" both work.

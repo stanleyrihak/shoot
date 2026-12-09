@@ -6,7 +6,7 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 
 import { createApp } from '../src/app.ts';
-import { loadConfig } from '../src/config.ts';
+import { DEFAULT_SEED_SELLER_PASSWORD, loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db/open.ts';
 import type { Deps } from '../src/deps.ts';
 import { createFakePayments } from '../src/payments/fake.ts';
@@ -35,9 +35,10 @@ export function createClock(start = Date.parse('2026-11-17T09:00:00Z')) {
 export function createTestApp(env: Record<string, string> = {}) {
   const clock = createClock();
   const payments = createFakePayments();
-  const db = openDb(':memory:');
-  const hub = createHub();
   const config = loadConfig(env);
+  // Like main.ts: development gets the test sellers, production doesn't.
+  const db = openDb(':memory:', { seedSellerPassword: config.seedSellerPassword });
+  const hub = createHub();
   const deps: Deps = {
     db,
     payments,
@@ -77,7 +78,7 @@ export async function signInCustomer(app: App, phone = '+358401234567'): Promise
 export async function signInSeller(
   app: App,
   email = 'seller@shoot.com',
-  password = '1234',
+  password = DEFAULT_SEED_SELLER_PASSWORD,
 ): Promise<string> {
   const response = await send(app, 'POST', '/seller/auth/sign-in', { email, password });
   const { token } = (await response.json()) as { token: string };

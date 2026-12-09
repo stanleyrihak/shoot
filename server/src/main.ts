@@ -9,7 +9,6 @@ import { logger } from 'hono/logger';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db/open.ts';
-import { SEED_SELLER_PASSWORD } from './db/seed.ts';
 import type { Deps } from './deps.ts';
 import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
 import { createFakePayments } from './payments/fake.ts';
@@ -27,7 +26,9 @@ const payments = config.stripeSecretKey
   ? createStripePayments(config.stripeSecretKey)
   : createFakePayments();
 
-const db = openDb(path.join(config.dataDir, 'shoot.db'));
+const db = openDb(path.join(config.dataDir, 'shoot.db'), {
+  seedSellerPassword: config.seedSellerPassword,
+});
 const deps: Deps = {
   db,
   payments,
@@ -67,9 +68,9 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
   if (config.stripeSecretKey && !config.stripePublishableKey) {
     console.log('  ! STRIPE_PUBLISHABLE_KEY is missing: the app can’t show the payment sheet.');
   }
-  if (config.devRoutes) {
+  if (config.seedSellerPassword) {
     console.log(
-      `  seller sign-in: seller@shoot.com / ${SEED_SELLER_PASSWORD} (also seller2@, seller3@)`,
+      `  seller sign-in: seller@shoot.com / ${config.seedSellerPassword} (also seller2@, seller3@)`,
     );
   }
 });

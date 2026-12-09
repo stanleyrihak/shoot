@@ -29,8 +29,16 @@ curl -sf "$BASE/cafes?latitude=60.45&longitude=22.27" > /dev/null
 curl -sf -X POST "$BASE/auth/code" -H 'Content-Type: application/json' -d '{"phone":"+358401234567"}'
 CUSTOMER=$(curl -sf -X POST "$BASE/auth/verify" -H 'Content-Type: application/json' \
   -d '{"phone":"+358401234567","code":"123456"}' | field token)
+# The test sellers' password, like the server reads it: SEED_SELLER_PASSWORD from the
+# environment or server/.env.local, else 1234.
+ENV_FILE="$(dirname "$0")/../.env.local"
+if [ -z "${SEED_SELLER_PASSWORD:-}" ] && [ -f "$ENV_FILE" ]; then
+  SEED_SELLER_PASSWORD=$(sed -n 's/^SEED_SELLER_PASSWORD=//p' "$ENV_FILE" | tr -d '\r' | tail -1)
+fi
+SIGN_IN=$(node -e 'console.log(JSON.stringify({ email: "seller@shoot.com", password: process.argv[1] }))' \
+  "${SEED_SELLER_PASSWORD:-1234}")
 SELLER=$(curl -sf -X POST "$BASE/seller/auth/sign-in" -H 'Content-Type: application/json' \
-  -d '{"email":"seller@shoot.com","password":"1234"}' | field token)
+  -d "$SIGN_IN" | field token)
 
 place() {
   local id

@@ -15,7 +15,7 @@ type SeedCafe = {
   categories: string[];
   /** Made up, for the Call button. */
   phone: string;
-  /** The café's seller account in development (password SEED_SELLER_PASSWORD). */
+  /** The café's test seller in development (password: SEED_SELLER_PASSWORD, see db/open.ts). */
   sellerEmail: string;
 };
 
@@ -31,9 +31,6 @@ type SeedItem = {
 };
 
 type SeedSpot = { id: string; cafeId: string; label: string; code: string };
-
-/** Development only: every seeded seller account (seller@shoot.com, seller2@…) uses this. */
-export const SEED_SELLER_PASSWORD = '1234';
 
 const AMERICANO = '/static/images/menu/americano.jpg';
 const CAPPUCCINO = '/static/images/menu/cappuccino.jpg';

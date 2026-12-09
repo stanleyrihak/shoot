@@ -1,16 +1,23 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import { randomUUID } from 'node:crypto';
-
-import { hashPasswordSync } from '../auth/passwords.ts';
+import { hashPasswordSync, verifyPasswordSync } from '../auth/passwords.ts';
 import { SCHEMA } from './schema.ts';
-import { SEED_CAFES, SEED_MENU, SEED_SPOTS, SEED_SELLER_PASSWORD } from './seed.ts';
+import { SEED_CAFES, SEED_MENU, SEED_SPOTS } from './seed.ts';
 
-// Hashing on purpose takes a moment, and tests open a fresh database each time. The seeded
-// development accounts share one hash, made once per run. Real accounts get their own salt.
-let seedPasswordHash: string | undefined;
+// Hashing takes a moment on purpose, and tests open a fresh database each time. So the test
+// sellers share one hash per password, made once per run. Real accounts get their own salt.
+const seedHashes = new Map<string, string>();
+
+type OpenOptions = {
+  /**
+   * The test sellers' password (development). Without it, no test sellers are created or
+   * changed: production, and the create-seller script.
+   */
+  seedSellerPassword?: string;
+};
 
 /**
  * Opens (or creates) the database and fills an empty one with the test cafés.
@@ -19,14 +26,51 @@ let seedPasswordHash: string | undefined;
  * Node's built-in SQLite driver is synchronous: each query finishes before the next line
  * runs. Node handles one request at a time between `await`s, so two writes never interleave.
  */
-export function openDb(file: string): DatabaseSync {
+export function openDb(file: string, { seedSellerPassword }: OpenOptions = {}): DatabaseSync {
   if (file !== ':memory:') {
     mkdirSync(path.dirname(file), { recursive: true });
   }
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
   seed(db);
+  if (seedSellerPassword) ensureSeedSellers(db, seedSellerPassword);
   return db;
+}
+
+/**
+ * One test seller per test café (seller@shoot.com, seller2@…, seller3@…), with `password`.
+ * A missing one is created, and one with another password gets this one. So changing
+ * SEED_SELLER_PASSWORD takes effect on the next start, without deleting the database.
+ */
+function ensureSeedSellers(db: DatabaseSync, password: string) {
+  const find = db.prepare('SELECT id, password_hash AS hash FROM staff WHERE email = ?');
+  const insert = db.prepare(
+    'INSERT INTO staff (id, cafe_id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  const update = db.prepare('UPDATE staff SET password_hash = ? WHERE id = ?');
+
+  for (const cafe of SEED_CAFES) {
+    const row = find.get(cafe.sellerEmail) as { id: string; hash: string } | undefined;
+    if (row && verifyPasswordSync(password, row.hash)) continue;
+
+    let hash = seedHashes.get(password);
+    if (!hash) {
+      hash = hashPasswordSync(password);
+      seedHashes.set(password, hash);
+    }
+    if (row) {
+      update.run(hash, row.id);
+    } else {
+      insert.run(
+        randomUUID(),
+        cafe.id,
+        cafe.sellerEmail,
+        `${cafe.name} seller`,
+        hash,
+        new Date().toISOString(),
+      );
+    }
+  }
 }
 
 /** Runs once, on an empty database. Later starts keep your changes. */
@@ -78,22 +122,6 @@ function seed(db: DatabaseSync) {
   });
   for (const spot of SEED_SPOTS) {
     insertSpot.run(spot.id, spot.cafeId, spot.label, spot.code);
-  }
-
-  // One seller per café: its sellerEmail, password SEED_SELLER_PASSWORD.
-  seedPasswordHash ??= hashPasswordSync(SEED_SELLER_PASSWORD);
-  const insertStaff = db.prepare(
-    'INSERT INTO staff (id, cafe_id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  for (const cafe of SEED_CAFES) {
-    insertStaff.run(
-      randomUUID(),
-      cafe.id,
-      cafe.sellerEmail,
-      `${cafe.name} seller`,
-      seedPasswordHash,
-      new Date().toISOString(),
-    );
   }
   db.exec('COMMIT');
 }
