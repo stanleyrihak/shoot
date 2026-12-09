@@ -209,6 +209,8 @@ function toAppError(error: unknown): unknown {
       return new SoldOutError(error.details.itemIds as string[]);
     case 'cafe_paused':
     case 'cafe_closed':
+    // The café hasn't finished setting up Stripe, so it can't be paid yet.
+    case 'cafe_not_ready':
       return new CafePausedError();
     case 'not_a_spot':
       return new SpotNotValidError();
