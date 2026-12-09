@@ -121,6 +121,7 @@ Placing an order takes two calls, because the customer pays in between:
 |---|---|---|
 | `cafe_closed` | 409 | The café is closed. |
 | `cafe_paused` | 409 | The seller paused orders. |
+| `cafe_not_ready` | 409 | The café's Stripe account can't take payments yet (only with Stripe, see below). |
 | `price_changed` | 409 | `expectedTotalCents` (optional in `POST /orders`) isn't the total at today's prices. Has `totalCents`. |
 | `out_of_range` | 422 | `coordinates` are farther than `radiusM`. Adds `distanceM`, `radiusM`. |
 | `sold_out` | 409 | An item is sold out or not on the menu. Adds `itemIds`. |
@@ -188,7 +189,9 @@ Another café's item gives 404 `item_not_found`. Café and menu photos are serve
 
 ### Cafés: payments (Stripe Connect)
 
-Each café that signs up gets its own Stripe account. Customers pay the café directly, Stripe pays the café out, and Shoot takes €0.10 per order (Stripe's "application fee"). The café gets the full Stripe Dashboard with its own login, Stripe bills the café for its card fees, and Stripe carries any losses a café can't pay back, so Shoot pays no Connect fees. The test cafés have no account of their own: their orders are paid to Shoot's account, without a service fee, as before.
+Each café that signs up gets its own Stripe account. Customers pay the café directly, Stripe pays the café out, and Shoot takes €0.10 per order (Stripe's "application fee"). The café gets the full Stripe Dashboard with its own login, Stripe bills the café for its card fees, and Stripe carries any losses a café can't pay back, so Shoot pays no Connect fees.
+
+A café takes orders only once Stripe lets its own account take payments. Before that, `POST /orders` is 409 `cafe_not_ready`, because the money would otherwise land on Shoot's account. That includes the test cafés, which have no account: to order from one with Stripe on, sign in as its seller and set up payments (in test mode Stripe accepts test values, like `000-000` for the SMS code). With fake payments (no Stripe key) every café has a pretend account, so everything works without Stripe.
 
 | Request | Answer |
 |---|---|
@@ -196,7 +199,7 @@ Each café that signs up gets its own Stripe account. Customers pay the café di
 | `POST /seller/payments/onboarding` | `{ url, status }`. Creates the café's Stripe account the first time. `url` is Stripe's own form, where the owner fills in their business, identity and bank details; open it in the phone's browser. A link works once and expires within minutes, so ask for a new one on every tap. With fake payments `url` is `null` and the café is ready at once. |
 | `GET /stripe/onboarding/return`, `GET /stripe/onboarding/refresh` | Where Stripe's form sends the browser back (done, or the link expired). A small page that opens `shootseller://payments?state=done` (or `expired`); the app then checks the status or asks for a new link. |
 
-An order from a café with its own account costs its items and delivery fee plus a **service fee**: Stripe's fee and Shoot's, so that after Stripe takes 1.5% + €0.25 the café keeps exactly its prices (`serviceFeeCents` in `@shoot/shared`: €2.00 becomes €2.39). Cafés show `hasServiceFee: true`, orders show `serviceFeeCents`, and `POST /orders` answers `payment.stripeAccountId`, the café's account, which the app's payment sheet must be set up with. On premium cards or cards from outside Europe, Stripe's fee is a few cents higher, and the café gets those few cents less.
+Every order costs its items and delivery fee plus a **service fee**: Stripe's fee and Shoot's, so that after Stripe takes 1.5% + €0.25 the café keeps exactly its prices (`serviceFeeCents` in `@shoot/shared`: €2.00 becomes €2.39). Orders show `serviceFeeCents`, and `POST /orders` answers `payment.stripeAccountId`, the café's account, which the app's payment sheet must be set up with. On premium cards or cards from outside Europe, Stripe's fee is a few cents higher, and the café gets those few cents less.
 
 ### Live updates
 
@@ -241,7 +244,6 @@ Only with `DEV_ROUTES=1`, never in production. They need no sign-in, so anyone w
 
 - Real SMS (an SMS service) and real money (Stripe live mode).
 - Stripe webhooks: the server asks Stripe about a café's account when the seller looks or goes live; Stripe doesn't tell it on its own yet.
-- The apps' side of café sign-up, setup and payments: the API is ready, the screens aren't. The customer app doesn't show the service fee or set up its payment sheet with the café's account yet.
 - Staff roles: everyone signed in for a café can change its profile, menu and payments.
 - Photo privacy beyond random names: anyone with a photo's URL can open it until the order ends.
 - HTTPS. Phones allow plain HTTP to a computer on the same Wi-Fi during development only.
