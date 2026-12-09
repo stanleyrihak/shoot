@@ -48,6 +48,33 @@ test('the seller edits the café’s profile, and customers see it', async () =>
   assert.deepEqual(cafe.categories, ['coffee', 'lunch']);
 });
 
+test('a café sets its delivery fee: new orders pay it, placed orders keep theirs', async () => {
+  const { app, customer, seller } = await setup();
+  const before = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  const { order: placed } = (await before.json()) as { order: { id: string } };
+
+  const changed = await send(app, 'PATCH', '/seller/cafe', { deliveryFeeCents: 80 }, seller);
+  assert.equal(((await changed.json()) as { deliveryFeeCents: number }).deliveryFeeCents, 80);
+
+  const after = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  const { order } = (await after.json()) as {
+    order: { deliveryFeeCents: number; subtotalCents: number; totalCents: number };
+  };
+  assert.equal(order.deliveryFeeCents, 80);
+  assert.equal(order.totalCents, order.subtotalCents + 80);
+  const old = (await (
+    await send(app, 'GET', `/orders/${placed.id}`, undefined, customer)
+  ).json()) as {
+    deliveryFeeCents: number;
+  };
+  assert.equal(old.deliveryFeeCents, 50);
+
+  const free = await send(app, 'PATCH', '/seller/cafe', { deliveryFeeCents: 0 }, seller);
+  assert.equal(free.status, 200);
+  const tooMuch = await send(app, 'PATCH', '/seller/cafe', { deliveryFeeCents: 2000 }, seller);
+  assert.equal(((await tooMuch.json()) as { field: string }).field, 'deliveryFeeCents');
+});
+
 test('a bad profile field is 400 and changes nothing', async () => {
   const { app, seller } = await setup();
   const response = await send(

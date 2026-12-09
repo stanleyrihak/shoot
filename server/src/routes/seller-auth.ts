@@ -21,7 +21,7 @@ const DUMMY_HASH = hashPasswordSync('not a real password');
 const NEW_CAFE = {
   radiusM: 100,
   readyInMin: 10,
-  // Set by Shoot, not by the café: part of how the money is split.
+  // The café's own money, for bringing the order. Like the test cafés, until it sets its own.
   deliveryFeeCents: 50,
   categories: ['coffee'],
 };

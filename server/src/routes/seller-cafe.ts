@@ -30,6 +30,8 @@ const MAX_RADIUS_M = 500;
 const SECTIONS = ['coffee', 'tea', 'pastry', 'lunch'] as const;
 /** €1000: a typo guard, not a business rule. */
 const MAX_PRICE_CENTS = 100_000;
+/** €5: a typo guard for the delivery fee. */
+const MAX_DELIVERY_FEE_CENTS = 500;
 
 /** The seller's own café and menu: profile, pause orders, sell from here, sold out, prices. */
 export function sellerCafeRoutes(deps: Deps) {
@@ -40,8 +42,9 @@ export function sellerCafeRoutes(deps: Deps) {
    * The Stand tab. Every field is optional; only the ones sent change.
    *
    * - `name`, `phone` (for the customer's Call button), `readyInMin` (minutes from accept to
-   *   ready), `radiusM` (how far it delivers), `categories` (Home's filters): the profile.
-   *   Orders keep the name and phone they were placed with.
+   *   ready), `radiusM` (how far it delivers), `deliveryFeeCents` (what the café charges for
+   *   bringing the order, its own money), `categories` (Home's filters): the profile.
+   *   Orders keep the name, phone and delivery fee they were placed with.
    * - `openingHours` ({ mon: { opens, closes } | null, …, sun }): the server decides from them
    *   whether the café is open (domain/hours.ts).
    * - `isPaused` ("Pause orders"): the café stays visible, but new orders get 409 cafe_paused.
@@ -65,6 +68,14 @@ export function sellerCafeRoutes(deps: Deps) {
     }
     if (body.radiusM !== undefined) {
       profile.radius_m = asInteger(body.radiusM, 'radiusM', 20, MAX_RADIUS_M);
+    }
+    if (body.deliveryFeeCents !== undefined) {
+      profile.delivery_fee_cents = asInteger(
+        body.deliveryFeeCents,
+        'deliveryFeeCents',
+        0,
+        MAX_DELIVERY_FEE_CENTS,
+      );
     }
     if (body.categories !== undefined) {
       const categories = asArray(body.categories, 'categories', CATEGORIES.length).map(
