@@ -28,6 +28,8 @@ if (problems.length > 0) {
 
 const uploadsDir = path.join(config.dataDir, 'uploads');
 mkdirSync(uploadsDir, { recursive: true });
+const mediaDir = path.join(config.dataDir, 'media');
+mkdirSync(mediaDir, { recursive: true });
 
 // Stripe when there's a key (STRIPE_SECRET_KEY=sk_test_… in server/.env.local), otherwise
 // pretend payments, so the app works before anyone has a Stripe account.
@@ -45,6 +47,7 @@ const deps: Deps = {
   tracker: createTracker(),
   now: Date.now,
   uploadsDir,
+  mediaDir,
   publicDir: config.publicDir,
   config,
 };

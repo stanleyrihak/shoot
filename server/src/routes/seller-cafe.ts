@@ -5,6 +5,7 @@ import type { Deps } from '../deps.ts';
 import { parseOpeningHours } from '../domain/hours.ts';
 import { HttpError } from '../errors.ts';
 import { originOf, readJson } from '../request.ts';
+import { photoLimit, readPhoto, saveMedia } from './files.ts';
 import {
   asArray,
   asBoolean,
@@ -97,6 +98,42 @@ export function sellerCafeRoutes(deps: Deps) {
     return c.json(toCafe(cafe, originOf(c), deps.now()));
   });
 
+  /**
+   * A new café photo, sent as the raw body like POST /uploads: `image` (the café list and the
+   * order screens) or `cover` (the wide photo at the top of the menu). The old photo stays on
+   * the server, because past orders still show it.
+   */
+  app.post('/seller/cafe/photos/:kind', photoLimit, async (c) => {
+    const { cafeId } = requireSeller(c, deps);
+    const kind = asOneOf(c.req.param('kind'), 'kind', ['image', 'cover'] as const);
+    const stored = await saveMedia(deps, await readPhoto(c));
+    const column = kind === 'image' ? 'image' : 'cover_image';
+    db.prepare(`UPDATE cafes SET ${column} = ? WHERE id = ?`).run(stored, cafeId);
+    const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
+    return c.json(toCafe(cafe, originOf(c), deps.now()));
+  });
+
+  /** One of this café's menu items, or 404: another café's item can't be changed. */
+  function ownItem(cafeId: string, id: string): MenuItemRow {
+    const item = db
+      .prepare('SELECT * FROM menu_items WHERE id = ? AND cafe_id = ?')
+      .get(id, cafeId) as MenuItemRow | undefined;
+    if (!item) {
+      throw new HttpError(404, 'item_not_found', 'There is no such item on your menu.');
+    }
+    return item;
+  }
+
+  /** A new photo for a menu item, like the café's photos. Past orders keep the old one. */
+  app.post('/seller/menu-items/:id/photo', photoLimit, async (c) => {
+    const { cafeId } = requireSeller(c, deps);
+    const { id } = ownItem(cafeId, c.req.param('id'));
+    const stored = await saveMedia(deps, await readPhoto(c));
+    db.prepare('UPDATE menu_items SET image = ? WHERE id = ?').run(stored, id);
+    const updated = db.prepare('SELECT * FROM menu_items WHERE id = ?').get(id) as MenuItemRow;
+    return c.json(toMenuItem(updated, originOf(c)));
+  });
+
   /** The Menu tab: every item of the café in menu order, sold-out ones too. */
   app.get('/seller/menu', (c) => {
     const { cafeId } = requireSeller(c, deps);
@@ -109,13 +146,7 @@ export function sellerCafeRoutes(deps: Deps) {
   /** Sold out or back in stock, a new price, a new description. Own café's items only. */
   app.patch('/seller/menu-items/:id', async (c) => {
     const { cafeId } = requireSeller(c, deps);
-    const id = c.req.param('id');
-    const item = db
-      .prepare('SELECT * FROM menu_items WHERE id = ? AND cafe_id = ?')
-      .get(id, cafeId) as MenuItemRow | undefined;
-    if (!item) {
-      throw new HttpError(404, 'item_not_found', 'There is no such item on your menu.');
-    }
+    const { id } = ownItem(cafeId, c.req.param('id'));
 
     const body = await readJson(c);
     // Check every field first, then write them all, so a bad field changes nothing.

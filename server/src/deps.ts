@@ -17,7 +17,10 @@ export type Deps = {
   tracker: Tracker;
   /** The current time in ms. Always use this, never Date.now(), so tests can move time. */
   now: () => number;
+  /** Customers' photos: private to their orders, deleted when the order ends. */
   uploadsDir: string;
+  /** Sellers' café and menu photos: public, and kept, because past orders show them. */
+  mediaDir: string;
   publicDir: string;
   config: Config;
 };

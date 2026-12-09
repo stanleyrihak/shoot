@@ -46,6 +46,7 @@ export function createTestApp(env: Record<string, string> = {}) {
     tracker: createTracker(),
     now: clock.now,
     uploadsDir: mkdtempSync(path.join(tmpdir(), 'shoot-uploads-')),
+    mediaDir: mkdtempSync(path.join(tmpdir(), 'shoot-media-')),
     publicDir: config.publicDir,
     config,
   };

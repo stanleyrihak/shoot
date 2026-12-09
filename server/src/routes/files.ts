@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
 import { requireUser } from '../auth/sessions.ts';
@@ -19,6 +19,38 @@ const TYPES: Record<string, string> = {
 };
 
 const MAX_UPLOAD_BYTES = 10_000_000;
+
+/** The size limit for a photo sent as the request body: 413 too_large past 10 MB. */
+export const photoLimit = bodyLimit({
+  maxSize: MAX_UPLOAD_BYTES,
+  onError: () => {
+    throw new HttpError(413, 'too_large', 'The photo is larger than 10 MB.');
+  },
+});
+
+export type Photo = { bytes: Uint8Array; extension: string };
+
+/** A photo sent as the raw request body, with Content-Type image/jpeg or image/png. */
+export async function readPhoto(c: Context): Promise<Photo> {
+  const type = c.req.header('content-type') ?? '';
+  const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
+  const extension = extensions[type];
+  if (!extension) {
+    throw new HttpError(415, 'unsupported_type', 'Send a JPEG or PNG photo.');
+  }
+  const bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (bytes.length === 0) {
+    throw new HttpError(400, 'empty_upload', 'The photo is empty.');
+  }
+  return { bytes, extension };
+}
+
+/** Saves a seller's café or menu photo and returns its path: "/media/<uuid>.jpg". */
+export async function saveMedia(deps: Deps, { bytes, extension }: Photo): Promise<string> {
+  const name = `${randomUUID()}${extension}`;
+  await writeFile(path.join(deps.mediaDir, name), bytes);
+  return `/media/${name}`;
+}
 
 /**
  * Reads a file from `dir`, but only from inside it: path.resolve plus the prefix check stops
@@ -38,7 +70,10 @@ async function serveFrom(dir: string, relative: string) {
   }
 }
 
-/** Photos: the café and menu pictures that ship with the server, and customers' uploads. */
+/**
+ * Photos: the test cafés' pictures that ship with the server (/static), sellers' café and
+ * menu photos (/media), and customers' uploads (/uploads).
+ */
 export function fileRoutes(deps: Deps) {
   const app = new Hono();
 
@@ -59,37 +94,27 @@ export function fileRoutes(deps: Deps) {
    * upload is recorded as this customer's: only their own orders can use it. The order
    * deletes its photos when it ends; a photo no order takes is deleted after 30 minutes.
    */
-  app.post(
-    '/uploads',
-    bodyLimit({
-      maxSize: MAX_UPLOAD_BYTES,
-      onError: () => {
-        throw new HttpError(413, 'too_large', 'The photo is larger than 10 MB.');
-      },
-    }),
-    async (c) => {
-      const user = requireUser(c, deps);
-      const type = c.req.header('content-type') ?? '';
-      const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
-      const extension = extensions[type];
-      if (!extension) {
-        throw new HttpError(415, 'unsupported_type', 'Send a JPEG or PNG photo.');
-      }
-      const body = new Uint8Array(await c.req.arrayBuffer());
-      if (body.length === 0) {
-        throw new HttpError(400, 'empty_upload', 'The photo is empty.');
-      }
-
-      const name = `${randomUUID()}${extension}`;
-      await writeFile(path.join(deps.uploadsDir, name), body);
-      recordUpload(deps, user.id, `/uploads/${name}`);
-      return c.json({ url: `${originOf(c)}/uploads/${name}`, path: `/uploads/${name}` }, 201);
-    },
-  );
+  app.post('/uploads', photoLimit, async (c) => {
+    const user = requireUser(c, deps);
+    const { bytes, extension } = await readPhoto(c);
+    const name = `${randomUUID()}${extension}`;
+    await writeFile(path.join(deps.uploadsDir, name), bytes);
+    recordUpload(deps, user.id, `/uploads/${name}`);
+    return c.json({ url: `${originOf(c)}/uploads/${name}`, path: `/uploads/${name}` }, 201);
+  });
 
   app.get('/uploads/:name', async (c) => {
     const { body, type } = await serveFrom(deps.uploadsDir, c.req.param('name'));
     return c.body(new Uint8Array(body), 200, { 'Content-Type': type });
+  });
+
+  /** Café and menu photos. A photo's name never changes content, so phones may keep it. */
+  app.get('/media/:name', async (c) => {
+    const { body, type } = await serveFrom(deps.mediaDir, c.req.param('name'));
+    return c.body(new Uint8Array(body), 200, {
+      'Content-Type': type,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
   });
 
   return app;
