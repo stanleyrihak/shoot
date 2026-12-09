@@ -2,20 +2,28 @@ import type { DatabaseSync } from 'node:sqlite';
 
 import { Hono } from 'hono';
 
+import { SEED_CAFES } from '../db/seed.ts';
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { type Coordinates, moveBy } from '../geo.ts';
 import { originOf } from '../request.ts';
 import { type CafeRow, type MenuItemRow, toCafe, toMenuItem } from '../views.ts';
 
+/** The test cafés (db/seed.ts), as an SQL list: "id IN (…)" with these as its values. */
+const TEST_CAFE_IDS = SEED_CAFES.map((cafe) => cafe.id);
+const IN_TEST_CAFES = `id IN (${TEST_CAFE_IDS.map(() => '?').join(', ')})`;
+
 /**
- * Test data only: the cafés have no real address yet. The first time someone asks for cafés,
- * they are placed around that position (each at its seeded offset) and saved. So the app
- * works wherever you test it, and walking away really changes the distance.
- * POST /dev/anchor moves them again.
+ * Test data only: the test cafés have no real address. The first time someone asks for
+ * cafés, they are placed around that position (each at its seeded offset) and saved. So the
+ * app works wherever you test it, and walking away really changes the distance.
+ * POST /dev/anchor moves them again. Real cafés are never moved: their selling point is the
+ * one they set with "Sell from here".
  */
 export function placeCafesAround(db: DatabaseSync, anchor: Coordinates) {
-  const rows = db.prepare('SELECT id, north_m, east_m FROM cafes').all() as {
+  const rows = db
+    .prepare(`SELECT id, north_m, east_m FROM cafes WHERE ${IN_TEST_CAFES}`)
+    .all(...TEST_CAFE_IDS) as {
     id: string;
     north_m: number;
     east_m: number;
@@ -66,7 +74,10 @@ export function cafeRoutes(deps: Deps) {
       });
     }
 
-    const unplaced = db.prepare('SELECT 1 FROM cafes WHERE latitude IS NULL LIMIT 1').get();
+    // A real café without a selling point yet doesn't count: it's placed by its seller.
+    const unplaced = db
+      .prepare(`SELECT 1 FROM cafes WHERE latitude IS NULL AND ${IN_TEST_CAFES} LIMIT 1`)
+      .get(...TEST_CAFE_IDS);
     if (unplaced) placeCafesAround(db, { latitude, longitude });
 
     // Live cafés with a selling point only. A real server would also only return cafés within

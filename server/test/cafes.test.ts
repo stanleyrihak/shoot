@@ -61,6 +61,27 @@ test('customers don’t see a café in draft, and can’t order from it', async 
   assert.equal(((await order.json()) as { error: string }).error, 'cafe_not_found');
 });
 
+test('only the test cafés are placed around a position; real cafés keep their place', async () => {
+  const { app, deps } = createTestApp({ DEV_ROUTES: '1' });
+  const insert = deps.db.prepare(
+    `INSERT INTO cafes (id, name, image, cover_image, north_m, east_m, latitude, longitude,
+       radius_m, open_until, ready_in_min, delivery_fee_cents, categories)
+     VALUES (?, ?, '', '', 0, 0, ?, ?, 100, '', 10, 50, '[]')`,
+  );
+  insert.run('placed', 'Placed', 61.5, 23.8); // set with "Sell from here"
+  insert.run('unplaced', 'Unplaced', null, null); // signed up, no selling point yet
+  const where = (id: string) => ({
+    ...deps.db.prepare('SELECT latitude, longitude FROM cafes WHERE id = ?').get(id),
+  });
+
+  await send(app, 'GET', `/cafes?latitude=${HERE.latitude}&longitude=${HERE.longitude}`);
+  await send(app, 'POST', '/dev/anchor', { coordinates: { latitude: 10, longitude: 10 } });
+
+  assert.deepEqual(where('placed'), { latitude: 61.5, longitude: 23.8 });
+  assert.deepEqual(where('unplaced'), { latitude: null, longitude: null });
+  assert.ok(Math.abs((where('saaripaahtimo').latitude as number) - 10) < 0.01);
+});
+
 test('a column added later reaches an existing database, with its default', () => {
   const db = new DatabaseSync(':memory:');
   db.exec("CREATE TABLE cafes (id TEXT PRIMARY KEY); INSERT INTO cafes VALUES ('old')");
