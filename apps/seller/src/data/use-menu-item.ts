@@ -1,7 +1,7 @@
 import type { MenuItem } from '@shoot/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { type MenuItemChanges, updateMenuItem } from '@/data/api';
+import { createMenuItem, deleteMenuItem, type MenuItemChanges, updateMenuItem } from '@/data/api';
 import { MENU_KEY } from '@/data/queries';
 
 function replaceItem(items: MenuItem[] | undefined, item: MenuItem) {
@@ -23,10 +23,9 @@ export function useUpdateMenuItem(id: string) {
       const before = queryClient.getQueryData<MenuItem[]>(MENU_KEY);
       const item = before?.find((candidate) => candidate.id === id);
       if (item) {
-        queryClient.setQueryData<MenuItem[]>(
-          MENU_KEY,
-          replaceItem(before, { ...item, ...changes }),
-        );
+        // The photo waits for the server: it answers with the photo's full address.
+        const { image: _image, ...shown } = changes;
+        queryClient.setQueryData<MenuItem[]>(MENU_KEY, replaceItem(before, { ...item, ...shown }));
       }
       return { item };
     },
@@ -38,6 +37,30 @@ export function useUpdateMenuItem(id: string) {
     },
     onSuccess: (item) => {
       queryClient.setQueryData<MenuItem[]>(MENU_KEY, (items) => replaceItem(items, item));
+    },
+  });
+}
+
+/** Adds an item. The Menu tab shows it once the server has saved it. */
+export function useCreateMenuItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createMenuItem,
+    onSuccess: (item) => {
+      queryClient.setQueryData<MenuItem[]>(MENU_KEY, (items) => (items ? [...items, item] : items));
+    },
+  });
+}
+
+/** Takes an item off the menu. */
+export function useDeleteMenuItem(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteMenuItem(id),
+    onSuccess: () => {
+      queryClient.setQueryData<MenuItem[]>(MENU_KEY, (items) =>
+        items?.filter((candidate) => candidate.id !== id),
+      );
     },
   });
 }

@@ -1,5 +1,5 @@
 import type { MenuItem, MenuSection } from '@shoot/shared';
-import { ThemedText, ThemedView, useTheme } from '@shoot/ui';
+import { Button, ThemedText, ThemedView, useTheme } from '@shoot/ui';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,7 +19,7 @@ const SECTIONS: { section: MenuSection; title: string }[] = [
 
 /**
  * The Menu tab: what's available right now. The switch marks an item sold out (customers can't
- * order it); tapping the row edits its price and description.
+ * order it); tapping the row edits or deletes the item; Add item adds one.
  */
 export default function MenuScreen() {
   const insets = useSafeAreaInsets();
@@ -45,9 +45,19 @@ export default function MenuScreen() {
           gap: 24,
         }}
       >
-        <ThemedText type="headlineLarge" accessibilityRole="header">
-          {'Menu'}
-        </ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <ThemedText type="headlineLarge" accessibilityRole="header" style={{ flex: 1 }}>
+            {'Menu'}
+          </ThemedText>
+          <Button
+            variant="secondary"
+            size="small"
+            icon="plus"
+            onPress={() => router.push({ pathname: '/menu-item/[id]', params: { id: 'new' } })}
+          >
+            {'Add item'}
+          </Button>
+        </View>
 
         {menu.isError && (
           <ThemedText color="ink2">
@@ -92,7 +102,7 @@ function MenuRow({ item }: { item: MenuItem }) {
       <Pressable
         onPress={() => router.push({ pathname: '/menu-item/[id]', params: { id: item.id } })}
         accessibilityRole="button"
-        accessibilityHint="Edit the price and description"
+        accessibilityHint="Edit or delete the item"
         style={{ flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' }}
       >
         <ThemedText weight="semibold" color={item.soldOut ? 'ink2' : undefined}>

@@ -1,11 +1,10 @@
-import { Button, ThemedText, ThemedView } from '@shoot/ui';
+import { Button, Chip, ThemedText, ThemedView } from '@shoot/ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CafeCard } from '@/components/cafe-card';
-import { Chip } from '@/components/chip';
 import { LocationIllustration } from '@/components/location-illustration';
 import { OrderAgain } from '@/components/order-again';
 import { SearchField } from '@/components/search-field';

@@ -4,6 +4,7 @@
 export * from './components/banner';
 export * from './components/button';
 export * from './components/call-button';
+export * from './components/chip';
 export * from './components/delivery-map';
 export * from './components/form-screen';
 export * from './components/icon';

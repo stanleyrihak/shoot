@@ -1,10 +1,12 @@
 import {
+  ApiError,
   type Cafe,
   type Coordinates,
   createApiClient,
   devServerHost,
   type DeclineReason,
   type MenuItem,
+  type MenuSection,
   type Order,
   type Track,
 } from '@shoot/shared';
@@ -94,14 +96,80 @@ export function getMenu() {
   return request<MenuItem[]>('/seller/menu');
 }
 
-export type MenuItemChanges = { soldOut?: boolean; priceCents?: number; description?: string };
+export type MenuItemChanges = {
+  soldOut?: boolean;
+  priceCents?: number;
+  description?: string;
+  name?: string;
+  section?: MenuSection;
+  /** A path from uploadMenuPhoto, or null to remove the photo. */
+  image?: string | null;
+};
 
-/** Sold out or back, a new price, a new description. Answers with the item as saved. */
+export type NewMenuItem = {
+  name: string;
+  priceCents: number;
+  description: string;
+  section: MenuSection;
+  image?: string;
+};
+
+/** A new item, at the end of its section. Answers with the item as saved. */
+export function createMenuItem(item: NewMenuItem) {
+  return request<MenuItem>('/seller/menu-items', { method: 'POST', json: item });
+}
+
+/** Takes an item off the menu. Old orders keep their own copy of it. */
+export function deleteMenuItem(id: string) {
+  return request<void>(`/seller/menu-items/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Uploads a menu photo, given as base64 JPEG (what the image picker hands over). The body is
+ * the raw bytes, like the customer app's photos. Answers with the path for the item.
+ */
+export async function uploadMenuPhoto(base64: string): Promise<string> {
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+  const token = getToken();
+  let response;
+  try {
+    response = await fetch(`${API_URL}/seller/uploads`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'image/jpeg',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: bytes,
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'We can’t reach the server. Check your connection.');
+  }
+  const body = (await response.json().catch(() => ({}))) as { path?: string; message?: string };
+  if (!response.ok || !body.path) {
+    throw new ApiError(
+      response.status,
+      'upload_failed',
+      body.message ?? 'The photo didn’t upload.',
+    );
+  }
+  return body.path;
+}
+
+/** Changes to an item: sold out, price, description, name, section, photo. Answers with the item as saved. */
 export function updateMenuItem(id: string, changes: MenuItemChanges) {
   return request<MenuItem>(`/seller/menu-items/${id}`, { method: 'PATCH', json: changes });
 }
 
-/** "Pause orders" and "Sell from here". Answers with the café as saved. */
-export function updateCafe(changes: { isPaused?: boolean; coordinates?: Coordinates }) {
+export type CafeChanges = {
+  isPaused?: boolean;
+  coordinates?: Coordinates;
+  radiusM?: number;
+  isOpen?: boolean;
+  /** "18:00": the café closes by itself then. */
+  openUntil?: string;
+};
+
+/** The Stand tab's settings. Answers with the café as saved. */
+export function updateCafe(changes: CafeChanges) {
   return request<Cafe>('/seller/cafe', { method: 'PATCH', json: changes });
 }

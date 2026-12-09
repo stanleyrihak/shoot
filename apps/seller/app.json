@@ -47,6 +47,15 @@
       ],
       "expo-maps",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Used to pick a photo for an item on your menu.",
+          "cameraPermission": "Used to take a photo of an item on your menu.",
+          "microphonePermission": false
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Used to show the customer where you are while you bring their order.",

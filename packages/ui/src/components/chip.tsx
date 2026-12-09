@@ -1,26 +1,31 @@
-import { ThemedText, Radius, useTheme } from '@shoot/ui';
 import { Pressable } from 'react-native';
+
+import { useTheme } from '../hooks/use-theme';
+import { ThemedText } from './themed-text';
 
 type Props = {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** "radio" when the chips pick one option, like a menu section. */
+  role?: 'button' | 'radio';
 };
 
-/** Filter chip from the design (`.chip`, and `.chip[aria-pressed="true"]` when selected). */
-export function Chip({ label, selected, onPress }: Props) {
+/** A chip from the design (`.chip`, and `.chip[aria-pressed="true"]` when selected). */
+export function Chip({ label, selected, onPress, role = 'button' }: Props) {
   const theme = useTheme();
 
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityRole={role}
+      accessibilityState={role === 'radio' ? { checked: selected } : { selected }}
       style={({ pressed }) => [
         {
           minHeight: 44,
           paddingHorizontal: 16,
-          borderRadius: Radius.pill,
+          // Half the height: Android can draw a far larger radius (Radius.pill) square.
+          borderRadius: 22,
           borderWidth: 1.5,
           justifyContent: 'center',
           // Selected is the inverse of normal, so it reads without relying on colour.

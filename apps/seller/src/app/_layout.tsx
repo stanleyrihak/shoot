@@ -105,17 +105,8 @@ function RootNavigator() {
             contentStyle: { backgroundColor: theme.bg },
           }}
         />
-        {/* Edit a menu item: a sheet over the Menu tab. */}
-        <Stack.Screen
-          name="menu-item/[id]"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: theme.bg },
-          }}
-        />
+        {/* Add or edit a menu item: a whole screen, the form has a photo and five fields. */}
+        <Stack.Screen name="menu-item/[id]" />
         <Stack.Screen name="stand-location" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
