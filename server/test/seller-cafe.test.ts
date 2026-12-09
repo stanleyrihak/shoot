@@ -118,6 +118,93 @@ test('the seller’s menu has every item of their café, sold out too', async ()
   assert.equal(items.find((item) => item.id === 'saari-cappuccino')?.soldOut, true);
 });
 
+test('a seller adds an item: it ends the menu, and customers can order it', async () => {
+  const { app, customer, seller } = await setup();
+  const created = await send(
+    app,
+    'POST',
+    '/seller/menu-items',
+    { name: ' Oat latte ', priceCents: 480, section: 'coffee', description: 'With oat milk' },
+    seller,
+  );
+  assert.equal(created.status, 201);
+  const item = (await created.json()) as { id: string; name: string; soldOut: boolean };
+  assert.equal(item.name, 'Oat latte');
+  assert.equal(item.soldOut, false);
+
+  const menu = (await (await send(app, 'GET', '/cafes/saaripaahtimo/menu')).json()) as {
+    id: string;
+  }[];
+  assert.equal(menu.at(-1)?.id, item.id);
+  const order = await send(
+    app,
+    'POST',
+    '/orders',
+    { ...NEW_ORDER, lines: [{ itemId: item.id, quantity: 2 }] },
+    customer,
+  );
+  assert.equal(order.status, 201);
+  assert.equal(
+    ((await order.json()) as { order: { subtotalCents: number } }).order.subtotalCents,
+    960,
+  );
+});
+
+test('a seller renames an item and moves it to another section', async () => {
+  const { app, seller } = await setup();
+  const response = await send(
+    app,
+    'PATCH',
+    '/seller/menu-items/saari-green-tea',
+    { name: 'Sencha', section: 'tea' },
+    seller,
+  );
+  const item = (await response.json()) as { name: string; section: string };
+  assert.deepEqual([item.name, item.section], ['Sencha', 'tea']);
+  const bad = await send(
+    app,
+    'PATCH',
+    '/seller/menu-items/saari-green-tea',
+    { section: 'soup' },
+    seller,
+  );
+  assert.equal(bad.status, 400);
+});
+
+test('a deleted item leaves the menu; ordering it is 409 sold_out; past orders keep it', async () => {
+  const { app, customer, seller } = await setup();
+  const placed = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  const { order } = (await placed.json()) as { order: { id: string } };
+
+  const deleted = await send(
+    app,
+    'DELETE',
+    '/seller/menu-items/saari-cappuccino',
+    undefined,
+    seller,
+  );
+  assert.equal(deleted.status, 204);
+  const menu = (await (await send(app, 'GET', '/cafes/saaripaahtimo/menu')).json()) as {
+    id: string;
+  }[];
+  assert.ok(!menu.some((item) => item.id === 'saari-cappuccino'));
+
+  const again = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  assert.equal(again.status, 409);
+  assert.equal(((await again.json()) as { error: string }).error, 'sold_out');
+
+  const past = (await (
+    await send(app, 'GET', `/orders/${order.id}`, undefined, customer)
+  ).json()) as {
+    lines: { name: string }[];
+  };
+  assert.equal(past.lines[0]?.name, 'Cappuccino');
+  assert.equal(
+    (await send(app, 'DELETE', '/seller/menu-items/kampus-soup', undefined, seller)).status,
+    404,
+  );
+});
+
 test('a payment confirmed after the stand moved out of range is refused and released', async () => {
   const { app, customer, seller, payments } = await setup();
   const created = await send(app, 'POST', '/orders', NEW_ORDER, customer);
