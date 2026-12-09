@@ -2,10 +2,11 @@ import { type Order, paymentLine, secondsToAccept } from '@shoot/shared';
 import {
   Button,
   CallButton,
-  DeliveryMap,
+  ExpandableMap,
   Icon,
   type MapDot,
   type MapPlace,
+  PhotoViewer,
   Radius,
   Shadow,
   ThemedText,
@@ -14,6 +15,7 @@ import {
 } from '@shoot/ui';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -98,7 +100,7 @@ export default function OrderScreen() {
         </View>
 
         <Delivery order={order} />
-        <Walk order={order} />
+        <Walk order={order} now={now} />
         <Items order={order} />
       </ScrollView>
 
@@ -117,10 +119,11 @@ export default function OrderScreen() {
   );
 }
 
-/** Where to take it: the spot's label, or the customer's two photos. */
+/** Where to take it: the spot's label, or the customer's two photos (tap one to enlarge). */
 function Delivery({ order }: { order: Order }) {
   const theme = useTheme();
   const { delivery } = order;
+  const [openPhoto, setOpenPhoto] = useState<number | null>(null);
 
   if (delivery.kind === 'spot') {
     return (
@@ -151,23 +154,30 @@ function Delivery({ order }: { order: Order }) {
     );
   }
 
+  const photos = [
+    { uri: delivery.selfie, label: 'The customer' },
+    { uri: delivery.spot, label: 'Where they sit' },
+  ];
+
   return (
     <View style={{ gap: 8 }}>
       <ThemedText type="label" color="ink2">
         {'Find them from their photos'}
       </ThemedText>
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        {[
-          { uri: delivery.selfie, label: 'The customer' },
-          { uri: delivery.spot, label: 'Where they sit' },
-        ].map((photo) => (
-          <View key={photo.label} style={{ flex: 1, gap: 6 }}>
+        {photos.map((photo, index) => (
+          <Pressable
+            key={photo.label}
+            onPress={() => setOpenPhoto(index)}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`${photo.label}, enlarge`}
+            style={({ pressed }) => ({ flex: 1, gap: 6, opacity: pressed ? 0.85 : 1 })}
+          >
             <Image
               source={photo.uri}
               // Memory only, never on disk: the photos must be gone once the order ends.
               cachePolicy="memory"
               contentFit="cover"
-              accessibilityLabel={photo.label}
               style={{
                 aspectRatio: 3 / 4,
                 borderRadius: Radius.card,
@@ -177,9 +187,15 @@ function Delivery({ order }: { order: Order }) {
             <ThemedText type="caption" color="ink2">
               {photo.label}
             </ThemedText>
-          </View>
+          </Pressable>
         ))}
       </View>
+      <PhotoViewer
+        photos={photos}
+        openIndex={openPhoto}
+        onClose={() => setOpenPhoto(null)}
+        cachePolicy="memory"
+      />
     </View>
   );
 }
@@ -188,7 +204,7 @@ function Delivery({ order }: { order: Order }) {
  * The map (your stand, where the customer is, and their live dot while you walk) and Call.
  * Only for orders you're still working on.
  */
-function Walk({ order }: { order: Order }) {
+function Walk({ order, now }: { order: Order; now: number }) {
   const { seller } = useSession();
   const onTheWay = order.status === 'on-the-way';
   const track = useTrack(order.id, onTheWay);
@@ -213,12 +229,15 @@ function Walk({ order }: { order: Order }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <DeliveryMap
+      <ExpandableMap
         places={places}
         dots={dots}
         showMyLocation
         style={{ height: 260 }}
         accessibilityLabel="Map: your stand and where the customer is."
+        title={`Order #${order.number}`}
+        banner={order.status === 'received' && <Countdown order={order} now={now} />}
+        directionsTo={order.deliverTo}
       />
       {onTheWay && shareMode === 'foreground' && (
         <ThemedText type="subhead" color="ink2">

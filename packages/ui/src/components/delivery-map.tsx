@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import { AppState, Platform, type StyleProp, View, type ViewStyle } from 'react-native';
 
 import { Radius } from '../constants/theme';
+import { useTheme } from '../hooks/use-theme';
 
 /** Google Maps style: no shops, gyms and the like, so only the places of this order stand out. */
 const HIDE_POINTS_OF_INTEREST = JSON.stringify([
   { featureType: 'poi', stylers: [{ visibility: 'off' }] },
 ]);
-import { useTheme } from '../hooks/use-theme';
 
 /** A fixed place: the café's stand or the customer's delivery spot. Drawn as a marker. */
 export type MapPlace = {
@@ -32,6 +32,14 @@ type Props = {
   accessibilityLabel: string;
   /** A tap on the map (not on a marker), for placing a pin. */
   onPress?: (coordinates: Coordinates) => void;
+  /**
+   * False: no dragging or zooming, for Android maps inside a scrolling page, where the page
+   * takes the drag from the map (see ExpandableMap). Android only: Apple Maps has no such
+   * setting, and on iOS a map in a scrolling page works. Default true.
+   */
+  interactive?: boolean;
+  /** A café's delivery area: a soft filled circle round its stand. */
+  area?: { center: Coordinates; radiusM: number };
 };
 
 /** expo-maps' coordinates have optional fields; a tap always has both. */
@@ -57,6 +65,8 @@ export function DeliveryMap({
   style,
   accessibilityLabel,
   onPress,
+  interactive = true,
+  area,
 }: Props) {
   const theme = useTheme();
   const points = [...places, ...dots];
@@ -85,14 +95,29 @@ export function DeliveryMap({
   const myLocation = showMyLocation && permission?.granted === true;
   const dotColor = { seller: theme.accent, customer: theme.ink };
 
-  const circles = dots.map((dot) => ({
-    id: dot.id,
-    center: dot.coordinates,
-    radius: DOT_RADIUS_M,
-    color: dotColor[dot.kind],
-    lineColor: theme.surface,
-    lineWidth: 2,
-  }));
+  const circles = [
+    // First, so the dots are drawn on top of it.
+    ...(area
+      ? [
+          {
+            id: 'area',
+            center: area.center,
+            radius: area.radiusM,
+            color: theme.mapHalo,
+            lineColor: theme.success,
+            lineWidth: 2,
+          },
+        ]
+      : []),
+    ...dots.map((dot) => ({
+      id: dot.id,
+      center: dot.coordinates,
+      radius: DOT_RADIUS_M,
+      color: dotColor[dot.kind],
+      lineColor: theme.surface,
+      lineWidth: 2,
+    })),
+  ];
 
   return (
     <View
@@ -134,7 +159,14 @@ export function DeliveryMap({
             isMyLocationEnabled: myLocation,
             mapStyleOptions: { json: HIDE_POINTS_OF_INTEREST },
           }}
-          uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false }}
+          uiSettings={{
+            myLocationButtonEnabled: false,
+            mapToolbarEnabled: false,
+            scrollGesturesEnabled: interactive,
+            zoomGesturesEnabled: interactive,
+            rotationGesturesEnabled: interactive,
+            tiltGesturesEnabled: interactive,
+          }}
         />
       )}
     </View>

@@ -74,6 +74,15 @@ export const IconShapes = {
     </>
   ),
   minus: <Path d="M5 12h14" />,
+  // Lucide "maximize-2": open on the whole screen.
+  expand: (
+    <>
+      <Path d="M15 3h6v6" />
+      <Path d="m21 3-7 7" />
+      <Path d="m3 21 7-7" />
+      <Path d="M9 21H3v-6" />
+    </>
+  ),
   x: (
     <>
       <Path d="M18 6 6 18" />

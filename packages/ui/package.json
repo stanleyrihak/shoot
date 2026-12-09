@@ -10,13 +10,17 @@
   },
   "peerDependencies": {
     "@tanstack/react-query": "*",
+    "expo-image": "*",
     "expo-location": "*",
     "expo-maps": "*",
     "expo-router": "*",
     "react": "*",
     "react-native": "*",
+    "react-native-gesture-handler": "*",
+    "react-native-reanimated": "*",
     "react-native-safe-area-context": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "*",
+    "react-native-worklets": "*"
   },
   "dependencies": {
     "@shoot/shared": "*"
