@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { configProblems, loadConfig } from '../src/config.ts';
+import { configProblems, loadConfig, tunnelProblems } from '../src/config.ts';
 import { createTestApp, HERE, send } from './helpers.ts';
 
 test('config says fake without a Stripe key', async () => {
@@ -58,6 +58,17 @@ test('production ignores the fixed SMS code and has no test sellers', () => {
   });
   assert.equal(config.fixedSmsCode, '');
   assert.equal(config.seedSellerPassword, undefined);
+});
+
+test('the tunnel won’t open with the README’s seller password or DEV_ROUTES', () => {
+  assert.match(tunnelProblems(loadConfig({}))[0] ?? '', /1234/);
+  assert.match(
+    tunnelProblems(loadConfig({ SEED_SELLER_PASSWORD: 'short' }))[0] ?? '',
+    /8 characters/,
+  );
+  const devRoutes = loadConfig({ SEED_SELLER_PASSWORD: 'a long password', DEV_ROUTES: '1' });
+  assert.match(tunnelProblems(devRoutes)[0] ?? '', /DEV_ROUTES/);
+  assert.deepEqual(tunnelProblems(loadConfig({ SEED_SELLER_PASSWORD: 'a long password' })), []);
 });
 
 test('the tunnel address gets https:// when it has none, and no trailing slash', () => {

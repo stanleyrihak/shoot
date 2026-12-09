@@ -5,7 +5,10 @@ const SERVER_ROOT = path.resolve(import.meta.dirname, '..');
 
 export type Config = ReturnType<typeof loadConfig>;
 
-/** The test sellers' password when SEED_SELLER_PASSWORD isn't set. */
+/**
+ * The test sellers' password when SEED_SELLER_PASSWORD isn't set. It's in the README for
+ * everyone to read, so `npm run tunnel` refuses to put a server with it on the internet.
+ */
 export const DEFAULT_SEED_SELLER_PASSWORD = '1234';
 
 /** "abc.ngrok-free.dev" becomes "https://abc.ngrok-free.dev"; an empty value stays unset. */
@@ -76,6 +79,28 @@ export function configProblems(config: Config): string[] {
   }
   if (config.production && !config.stripePublishableKey) {
     problems.push('STRIPE_PUBLISHABLE_KEY is missing. The app needs it for the payment sheet.');
+  }
+  return problems;
+}
+
+/**
+ * Why `npm run tunnel` shouldn't put this server on the internet, or an empty list. Through
+ * the tunnel anyone who knows the address can reach it, and the address is in the apps.
+ */
+export function tunnelProblems(config: Config): string[] {
+  const problems: string[] = [];
+  const password = config.seedSellerPassword;
+  if (password === DEFAULT_SEED_SELLER_PASSWORD) {
+    problems.push(
+      'The test sellers use the password 1234, which is in the README. Set SEED_SELLER_PASSWORD in server/.env.local, then restart the server.',
+    );
+  } else if (password !== undefined && password.length < 8) {
+    problems.push('SEED_SELLER_PASSWORD is shorter than 8 characters. Use a longer one.');
+  }
+  if (config.devRoutes) {
+    problems.push(
+      'DEV_ROUTES=1 lets anyone move the cafés or sell out items without signing in. Remove it from server/.env.local, then restart the server.',
+    );
   }
   return problems;
 }
