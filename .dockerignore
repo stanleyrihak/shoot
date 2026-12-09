@@ -1,0 +1,11 @@
+# What `fly deploy` doesn't send to the builder. Secrets first: .env.local files stay on
+# your computer. Fly gets them with `fly secrets set`.
+**/.env
+**/.env.*
+**/node_modules
+.git
+server/data
+**/.expo
+**/dist
+**/ios
+**/android

@@ -22,11 +22,12 @@ Put them in `server/.env.local` (git ignores it) or on the command line.
 | `PORT` | `4000` | The port. |
 | `DATA_DIR` | `server/data` | The database file and uploaded photos. |
 | `SMS_CODE` | `123456` | The code every number gets, in development. Empty gives random codes, printed in the terminal. Production always uses random codes. |
-| `SEED_SELLER_PASSWORD` | `1234` | The test sellers' password, in development. Every start applies it, so changing it needs no reset. `npm run tunnel` refuses to open with `1234` or anything shorter than 8 characters. |
-| `DEV_ROUTES` | | `1` turns on the `/dev` routes, which need no sign-in. Never in production; the tunnel refuses to open with it. |
+| `SEED_SELLER_PASSWORD` | `1234` | The test sellers' password, in development. Every start applies it, so changing it needs no reset. `npm run tunnel` and a hosted server (`ON_INTERNET=1`) refuse `1234` or anything shorter than 8 characters. |
+| `DEV_ROUTES` | | `1` turns on the `/dev` routes, which need no sign-in. Never in production; the tunnel and a hosted server refuse it. |
 | `STRIPE_SECRET_KEY` | | A Stripe test key (`sk_test_…`). Without it, payments are fake and every payment from the app goes through. |
 | `STRIPE_PUBLISHABLE_KEY` | | The matching `pk_test_…` key. `GET /config` hands it to the app for Stripe's payment sheet. |
 | `NODE_ENV` | | `production`: no test sellers, no fixed SMS code, no `/dev` routes. The server won't start without both Stripe keys. |
+| `ON_INTERNET` | | `1` on a hosted server anyone can reach (`fly.toml` sets it). It won't start with the test password `1234` or `DEV_ROUTES=1`. |
 | `TUNNEL_URL` | | The fixed ngrok address for `npm run tunnel` (one is free: dashboard.ngrok.com → Domains). Without it, ngrok picks a random address. |
 
 ### Accounts for testing
@@ -41,6 +42,28 @@ Put them in `server/.env.local` (git ignores it) or on the command line.
 The first time anyone asks for cafés, the three test cafés are placed around that position (45 m, 80 m and 350 m away). Spot sticker codes: `shoot-spot:saari-table-4`, `shoot-spot:saari-bench-fountain`, `shoot-spot:kampus-table-12`.
 
 `bash server/scripts/smoke.sh` plays an order through from both sides against a running server. Add `--with-expiry` to also wait for one to expire.
+
+## Hosting (Fly.io)
+
+One machine in Stockholm with a 1 GB disk (a "volume") for the database and photos, about €3–5 a month. [`fly.toml`](../fly.toml) and [`Dockerfile`](Dockerfile) describe it. Fly builds the image on its own computers, so you don't need Docker.
+
+It runs like the laptop: test sellers, SMS code `123456`, Stripe test keys, BlueBell on fake payments. It's for testing with the team; `NODE_ENV=production` waits for real SMS (see "Not built yet"). It starts with its own empty database: nothing moves over from your laptop.
+
+Once, from the repo root:
+
+1. Install Fly's tool: `powershell -Command "iwr https://fly.io/install.ps1 -useb | iex"` (macOS: `brew install flyctl`). Then `fly auth login`. Fly asks for a card.
+2. Pick a name; it becomes the address, `https://<name>.fly.dev`. Run `fly apps create <name>` and put the name in `app = '…'` in `fly.toml`.
+3. The disk: `fly volumes create shoot_data --region arn --size 1`
+4. The secrets, which never go in `fly.toml` (it's in git): `fly secrets set SEED_SELLER_PASSWORD='<8+ characters>' STRIPE_SECRET_KEY=sk_test_… STRIPE_PUBLISHABLE_KEY=pk_test_…`
+5. `fly deploy --ha=false` (one machine only: SQLite lives on its disk).
+
+Then:
+
+- **A new version:** `fly deploy` from the repo root.
+- **The apps:** `EXPO_PUBLIC_API_URL=https://<name>.fly.dev` in `apps/customer/.env.local` and `apps/seller/.env.local`, then `npx expo start -c`.
+- **Logs:** `fly logs`
+- **An invite code:** `fly ssh console -C "env DATA_DIR=/data node /app/server/scripts/create-invite.ts"`
+- **Backups:** Fly copies the disk every day and keeps the copies 5 days (`fly volumes snapshots list shoot_data`).
 
 ## How the code is laid out
 
