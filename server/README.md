@@ -73,7 +73,7 @@ An error has a status code and a body like this. The apps use `error`, people re
 | Request | Answer |
 |---|---|
 | `GET /config` | `{ payments: 'stripe' \| 'fake', stripePublishableKey }`. No sign-in. The key comes from `STRIPE_PUBLISHABLE_KEY`; null without Stripe or when it's missing. |
-| `GET /cafes?latitude=&longitude=` | Cafés: `id, name, image, coverImage, coordinates, radiusM, openUntil, isOpen, isPaused, readyInMin, deliveryFeeCents, categories, phone` |
+| `GET /cafes?latitude=&longitude=` | Cafés: `id, name, image, coverImage, coordinates, radiusM, opensAt, openUntil, isOpen, isPaused, readyInMin, deliveryFeeCents, categories, phone` |
 | `GET /cafes/:id` | One café. |
 | `GET /cafes/:id/menu` | Items: `id, cafeId, name, description, priceCents, image?, section, soldOut` |
 | `GET /menu-items?cafeIds=a,b` | Items of several cafés, for search. |
@@ -153,7 +153,7 @@ pending-payment ──confirm──► received ──accept──► preparing 
 | `POST /seller/orders/:id/decline` `{ reason }` | `declined`. `reason`: `sold-out`, `too-busy`, `closing-soon`, `other`. |
 | `POST /seller/orders/:id/on-my-way` | `on-the-way`. |
 | `POST /seller/orders/:id/delivered` | `delivered`. |
-| `PATCH /seller/cafe` `{ isPaused?, coordinates?, radiusM?, isOpen?, openUntil? }` | The café. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. `radiusM` is 50, 100, 200, 500, 1000 or 2000. `openUntil` is "18:00"; at that time the server closes the café (`isOpen` false) until the seller opens it again. Opening with a time that has passed is 422 `closing_time_passed`. |
+| `PATCH /seller/cafe` `{ isPaused?, coordinates?, radiusM?, isOpen?, opensAt?, openUntil? }` | The café. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. `radiusM` is whole metres from 50 to 5000. `opensAt` and `openUntil` are times like "08:00" and "18:00": each day the server opens the café at one and closes it at the other. Only that moment acts: `isOpen` set by hand holds until the next opening or closing time. |
 | `GET /seller/menu` | Every item of the café, in menu order, sold-out ones too. |
 | `POST /seller/menu-items` `{ name, priceCents, section, description?, image? }` | A new item, at the end of the menu. `section` is coffee, tea, pastry or lunch. `image` is a path from `POST /seller/uploads`. 201 with the item. |
 | `PATCH /seller/menu-items/:id` `{ soldOut?, priceCents?, description?, name?, section?, image? }` | The item. `image: null` removes the photo. Another café's item gives 404. |

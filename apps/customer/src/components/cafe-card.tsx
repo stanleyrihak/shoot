@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { type Unavailable, unavailableReason } from '@/data/cafe-filters';
+import { reasonLabel, type Unavailable, unavailableReason } from '@/data/cafe-filters';
 import type { NearbyCafe } from '@/data/queries';
 import { formatDistance, formatPrice } from '@/utils/format';
 
@@ -13,17 +13,6 @@ type Props = {
 };
 
 /** What an unavailable card says, for the eye and for VoiceOver/TalkBack. */
-function reasonText(cafe: NearbyCafe, reason: Unavailable) {
-  switch (reason) {
-    case 'closed':
-      return 'Closed';
-    case 'paused':
-      return 'Not taking orders right now';
-    case 'out-of-range':
-      return `Out of range: delivers within ${formatDistance(cafe.radiusM)}`;
-  }
-}
-
 /**
  * Café card from the design (`.cafe`). An unavailable café (`.cafe.out`) is outlined
  * instead of raised, and says why you can't order: closed, paused, or out of range.
@@ -41,7 +30,7 @@ export function CafeCard({ cafe, onPress }: Props) {
       accessibilityLabel={
         available
           ? `${cafe.name}, ${distance}, ready in about ${cafe.readyInMin} minutes`
-          : `${cafe.name}, ${distance}, ${reasonText(cafe, reason)}, browse only`
+          : `${cafe.name}, ${distance}, ${reasonLabel(cafe, reason)}, browse only`
       }
       style={({ pressed }) => [
         {
@@ -117,7 +106,7 @@ function Reason({ cafe, reason }: { cafe: NearbyCafe; reason: Unavailable }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {reason === 'out-of-range' ? <RangeRing /> : <Icon name="clock" size="xs" bold />}
       <ThemedText type="subhead" weight="semibold" style={{ flex: 1 }}>
-        {reasonText(cafe, reason)}
+        {reasonLabel(cafe, reason)}
       </ThemedText>
     </View>
   );

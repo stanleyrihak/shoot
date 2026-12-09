@@ -157,7 +157,7 @@ function CafeMenu({ cafe }: { cafe: NearbyCafe }) {
             <Banner
               tone="warn"
               title={`${cafe.name} is closed`}
-              text="You can look around. You can order once it opens again."
+              text={`It opens at ${cafe.opensAt}. You can look around meanwhile.`}
             />
           )}
           {unavailable === 'paused' && (

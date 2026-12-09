@@ -6,6 +6,8 @@ type Props = {
   /** "18:00" */
   value: string;
   onChange: (value: string) => void;
+  /** What the time is, for screen readers: "Opens at". */
+  label: string;
   disabled?: boolean;
 };
 
@@ -22,10 +24,10 @@ function toText(date: Date) {
 }
 
 /**
- * The closing time. iOS shows its own compact time button, which opens the wheel; Android
+ * A time of day, like the opening or closing time. iOS shows its own compact time button, which opens the wheel; Android
  * has no inline picker, so a button opens the system's clock dialog.
  */
-export function ClosingTimePicker({ value, onChange, disabled }: Props) {
+export function TimePicker({ value, onChange, label, disabled }: Props) {
   const theme = useTheme();
 
   if (Platform.OS === 'ios') {
@@ -37,6 +39,7 @@ export function ClosingTimePicker({ value, onChange, disabled }: Props) {
         // 24-hour like the rest of the app, whatever the phone's own setting.
         locale="en_GB"
         disabled={disabled}
+        accessibilityLabel={label}
         accentColor={theme.accent}
         onChange={(event, date) => {
           if (event.type === 'set' && date) onChange(toText(date));
@@ -49,7 +52,7 @@ export function ClosingTimePicker({ value, onChange, disabled }: Props) {
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`Closes at ${value}, change`}
+      accessibilityLabel={`${label} ${value}, change`}
       onPress={() =>
         DateTimePickerAndroid.open({
           value: toDate(value),

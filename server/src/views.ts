@@ -9,7 +9,9 @@ export type CafeRow = {
   latitude: number | null;
   longitude: number | null;
   radius_m: number;
+  opens_at: string;
   open_until: string;
+  hours_checked_at: string | null;
   is_open: number;
   is_paused: number;
   ready_in_min: number;
@@ -70,6 +72,7 @@ export function toCafe(row: CafeRow, origin: string) {
     coverImage: absolute(origin, row.cover_image),
     coordinates: { latitude: row.latitude, longitude: row.longitude },
     radiusM: row.radius_m,
+    opensAt: row.opens_at,
     openUntil: row.open_until,
     isOpen: row.is_open === 1,
     isPaused: row.is_paused === 1,

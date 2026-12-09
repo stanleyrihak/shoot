@@ -1,5 +1,5 @@
 // The database tables. `CREATE … IF NOT EXISTS` makes this safe to run on every start.
-// A changed table needs a reset in development (`npm run reset`); there are no migrations yet.
+// A new column also goes in addMissingColumns (db/open.ts), so older databases get it.
 export const SCHEMA = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -49,7 +49,10 @@ CREATE TABLE IF NOT EXISTS cafes (
   latitude            REAL,
   longitude           REAL,
   radius_m            INTEGER NOT NULL,
+  opens_at            TEXT NOT NULL DEFAULT '08:00',
   open_until          TEXT NOT NULL,
+  -- When the opening hours were last applied, so each opening and closing time acts once.
+  hours_checked_at    TEXT,
   is_open             INTEGER NOT NULL DEFAULT 1,
   -- "Pause orders": open, but not taking new orders right now.
   is_paused           INTEGER NOT NULL DEFAULT 0,

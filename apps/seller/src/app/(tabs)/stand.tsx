@@ -1,12 +1,12 @@
-import { ApiError, formatDistance, RADIUS_CHOICES_M } from '@shoot/shared';
-import { Button, Chip, Radius, Shadow, ThemedText, ThemedView, useTheme } from '@shoot/ui';
+import { ApiError, formatDistance, RADIUS_MAX_M, RADIUS_MIN_M } from '@shoot/shared';
+import { Button, Radius, Shadow, TextField, ThemedText, ThemedView, useTheme } from '@shoot/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ClosingTimePicker } from '@/components/closing-time-picker';
+import { TimePicker } from '@/components/time-picker';
 import { useUpdateCafe } from '@/data/use-update-cafe';
 import { useSession } from '@/providers/session-provider';
 
@@ -16,9 +16,6 @@ const GUTTER = 24;
 function errorText(error: Error) {
   if (error instanceof ApiError && error.code === 'network') {
     return 'No connection to the server. Try again.';
-  }
-  if (error instanceof ApiError && error.code === 'closing_time_passed') {
-    return 'That closing time has passed. Pick a later one.';
   }
   return 'That didn’t save. Try again.';
 }
@@ -49,7 +46,7 @@ export default function StandScreen() {
   const update = useUpdateCafe();
   const cafe = seller?.cafe;
   const queryClient = useQueryClient();
-  // The server closes the café at its closing time: read it again each time the tab shows.
+  // The server opens and closes the café at its times: read it again each time the tab shows.
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ['seller-me'] });
@@ -59,6 +56,7 @@ export default function StandScreen() {
   const asked = update.isPending ? update.variables : undefined;
   const paused = asked?.isPaused ?? cafe?.isPaused;
   const open = asked?.isOpen ?? cafe?.isOpen;
+  const opensAt = asked?.opensAt ?? cafe?.opensAt ?? '08:00';
   const openUntil = asked?.openUntil ?? cafe?.openUntil ?? '18:00';
   const radiusM = asked?.radiusM ?? cafe?.radiusM;
 
@@ -96,35 +94,30 @@ export default function StandScreen() {
               <ThemedText weight="semibold">{'Open'}</ThemedText>
               <ThemedText type="subhead" color="ink2">
                 {open
-                  ? `Open until ${openUntil}. Then the café closes by itself.`
-                  : 'Closed: customers see the café, but can’t order.'}
+                  ? `Customers can order. Closes by itself at ${openUntil}.`
+                  : `Closed: customers see the café, but can’t order. Opens by itself at ${opensAt}.`}
               </ThemedText>
             </View>
             <Switch
               value={open ?? false}
               disabled={!cafe}
-              onValueChange={(isOpen) => update.mutate({ isOpen, openUntil })}
+              onValueChange={(isOpen) => update.mutate({ isOpen })}
               accessibilityLabel="Open"
               trackColor={{ true: theme.success, false: theme.lineStrong }}
             />
           </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              borderTopWidth: 1,
-              borderTopColor: theme.line,
-              paddingTop: 12,
-            }}
-          >
-            <ThemedText style={{ flex: 1 }}>{'Closes at'}</ThemedText>
-            <ClosingTimePicker
-              value={openUntil}
-              disabled={!cafe}
-              onChange={(time) => update.mutate({ openUntil: time })}
-            />
-          </View>
+          <TimeRow
+            label="Opens at"
+            value={opensAt}
+            disabled={!cafe}
+            onChange={(time) => update.mutate({ opensAt: time })}
+          />
+          <TimeRow
+            label="Closes at"
+            value={openUntil}
+            disabled={!cafe}
+            onChange={(time) => update.mutate({ openUntil: time })}
+          />
         </Card>
 
         <Card>
@@ -147,30 +140,11 @@ export default function StandScreen() {
           </View>
         </Card>
 
-        <Card>
-          <View style={{ gap: 2 }}>
-            <ThemedText weight="semibold">{'Delivery area'}</ThemedText>
-            <ThemedText type="subhead" color="ink2">
-              {radiusM
-                ? `You bring orders up to ${formatDistance(radiusM)} from your stand. Orders already placed keep going.`
-                : ' '}
-            </ThemedText>
-          </View>
-          <View
-            accessibilityRole="radiogroup"
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
-          >
-            {RADIUS_CHOICES_M.map((choice) => (
-              <Chip
-                key={choice}
-                role="radio"
-                label={formatDistance(choice)}
-                selected={choice === radiusM}
-                onPress={() => cafe && update.mutate({ radiusM: choice })}
-              />
-            ))}
-          </View>
-        </Card>
+        <DeliveryArea
+          radiusM={radiusM}
+          saving={update.isPending && asked?.radiusM !== undefined}
+          onSave={(metres) => update.mutateAsync({ radiusM: metres })}
+        />
 
         <View style={{ gap: 8 }}>
           <Button variant="secondary" icon="pin" onPress={() => router.push('/stand-location')}>
@@ -196,5 +170,104 @@ export default function StandScreen() {
         </View>
       </ScrollView>
     </ThemedView>
+  );
+}
+
+/** One of the opening hours: its name, and the time to tap and change. */
+function TimeRow({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (time: string) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        borderTopWidth: 1,
+        borderTopColor: theme.line,
+        paddingTop: 12,
+      }}
+    >
+      <ThemedText style={{ flex: 1 }}>{label}</ThemedText>
+      <TimePicker label={label} value={value} disabled={disabled} onChange={onChange} />
+    </View>
+  );
+}
+
+/** "350" as whole metres in the allowed range, or null. */
+function metresFrom(text: string) {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const metres = Number(text.trim());
+  return metres >= RADIUS_MIN_M && metres <= RADIUS_MAX_M ? metres : null;
+}
+
+/** How far the café delivers: typed in metres, saved with the button. */
+function DeliveryArea({
+  radiusM,
+  saving,
+  onSave,
+}: {
+  radiusM: number | undefined;
+  saving: boolean;
+  onSave: (metres: number) => Promise<unknown>;
+}) {
+  // Null while not editing: the field shows the saved radius.
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = draft ?? (radiusM === undefined ? '' : String(radiusM));
+  const metres = metresFrom(text);
+  const changed = draft !== null && metres !== radiusM;
+
+  return (
+    <Card>
+      <View style={{ gap: 2 }}>
+        <ThemedText weight="semibold">{'Delivery area'}</ThemedText>
+        <ThemedText type="subhead" color="ink2">
+          {radiusM
+            ? `You bring orders up to ${formatDistance(radiusM)} from your stand. Orders already placed keep going.`
+            : ' '}
+        </ThemedText>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TextField
+            value={text}
+            onChangeText={setDraft}
+            keyboardType="number-pad"
+            maxLength={4}
+            accessibilityLabel="Delivery area in metres"
+            style={{ flex: 1, fontVariant: ['tabular-nums'] }}
+          />
+          <ThemedText color="ink2">{'m'}</ThemedText>
+        </View>
+        <Button
+          size="small"
+          disabled={!changed || metres === null}
+          loading={saving}
+          onPress={() => {
+            if (metres === null) return;
+            onSave(metres).then(
+              () => setDraft(null),
+              () => {}, // The error shows at the top of the tab; the typed value stays.
+            );
+          }}
+        >
+          {'Save'}
+        </Button>
+      </View>
+      {draft !== null && metres === null && (
+        <ThemedText type="subhead" color="error" accessibilityRole="alert">
+          {`Between ${formatDistance(RADIUS_MIN_M)} and ${formatDistance(RADIUS_MAX_M)}.`}
+        </ThemedText>
+      )}
+    </Card>
   );
 }

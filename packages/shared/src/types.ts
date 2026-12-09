@@ -13,7 +13,9 @@ export type Cafe = {
   coordinates: Coordinates;
   /** How far the café delivers, in metres. */
   radiusM: number;
-  /** Closing time as "HH:MM", shown as "Open until 18:00". */
+  /** Opening time as "HH:MM": the server opens the café then each day. */
+  opensAt: string;
+  /** Closing time as "HH:MM", shown as "Open until 18:00". The server closes the café then. */
   openUntil: string;
   /** Minutes until an order is ready. */
   readyInMin: number;

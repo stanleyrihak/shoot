@@ -1,4 +1,10 @@
-import { applyOrderUpdate, customerCanCall, type Order, paymentLine } from '@shoot/shared';
+import {
+  applyOrderUpdate,
+  customerCanCall,
+  isLiveStatus,
+  type Order,
+  paymentLine,
+} from '@shoot/shared';
 import {
   Button,
   CallButton,
@@ -18,8 +24,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OrderProgress } from '@/components/order-card';
 import { cancelOrder, OrderChangedError } from '@/data/api';
+import { reasonSentence, unavailableReason } from '@/data/cafe-filters';
 import { declineText, minutesLeft, readyTime, STATUS_LABEL } from '@/data/order-format';
-import { isLive, useOrders, useTrack } from '@/data/queries';
+import { isLive, useNearbyCafe, useOrders, useTrack } from '@/data/queries';
 import { useOrderAgain } from '@/data/use-order-again';
 import { useShareMyPosition } from '@/hooks/use-share-my-position';
 import { formatPrice } from '@/utils/format';
@@ -127,9 +134,7 @@ export default function OrderStatusScreen() {
 
         {order.status === 'received' && <CancelOrder order={order} />}
 
-        {(order.status === 'declined' || order.status === 'expired') && (
-          <OrderAgainButton order={order} />
-        )}
+        {!isLiveStatus(order.status) && <OrderAgainButton order={order} />}
       </ScrollView>
     </ThemedView>
   );
@@ -194,10 +199,26 @@ function CancelOrder({ order }: { order: Order }) {
   );
 }
 
-/** After a "no" from the café: the same items in the cart, and the café's menu. */
+/**
+ * On every finished order: the same items in the cart, and the café's menu. When the café
+ * can't take it now, the button is off and says why, before anyone taps.
+ */
 function OrderAgainButton({ order }: { order: Order }) {
   const orderAgain = useOrderAgain();
-  return <Button onPress={() => orderAgain(order)}>{'Order again'}</Button>;
+  const { cafe } = useNearbyCafe(order.cafeId);
+  const reason = cafe ? unavailableReason(cafe) : null;
+  return (
+    <View style={{ gap: 8 }}>
+      <Button disabled={reason !== null} onPress={() => orderAgain(order)}>
+        {'Order again'}
+      </Button>
+      {cafe && reason && (
+        <ThemedText type="subhead" color="ink2" style={{ textAlign: 'center' }}>
+          {reasonSentence(cafe, reason)}
+        </ThemedText>
+      )}
+    </View>
+  );
 }
 
 /** What's in it. */

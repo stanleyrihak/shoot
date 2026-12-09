@@ -12,7 +12,9 @@ import { PriceSummary } from '@/components/price-summary';
 import { ProductThumb } from '@/components/product-thumb';
 import { QuantityStepper } from '@/components/quantity-stepper';
 import { getMenu } from '@/data/api';
+import { reasonSentence } from '@/data/cafe-filters';
 import { useNearbyCafe } from '@/data/queries';
+import { type Availability, useCafeAvailability } from '@/data/use-cafe-availability';
 import { type CartLine, useCart } from '@/providers/cart-provider';
 import { formatDistance, formatPrice } from '@/utils/format';
 
@@ -28,11 +30,21 @@ export default function CartScreen() {
   const [soldOut, setSoldOut] = useState<MenuItem[]>([]);
   // The café changed a price since the items were added; shown once above the total.
   const [repriced, setRepriced] = useState(false);
+  // The café closed, paused or is out of range since the cart was filled.
+  const [blocked, setBlocked] = useState<Availability | null>(null);
+  const availability = useCafeAvailability();
 
   async function goToCheckout() {
     const cafeId = cart.cafeId;
     if (!cafeId) return;
     setChecking(true);
+    const now = await availability(cafeId);
+    if (now?.reason) {
+      setChecking(false);
+      setBlocked(now);
+      return;
+    }
+    setBlocked(null);
     try {
       // staleTime 0: ask again, because the menu in the cache may be from before
       // something sold out. Same key as useMenu, so the menu screen gets the news too.
@@ -120,6 +132,14 @@ export default function CartScreen() {
           <ThemedText color="ink2" style={{ fontVariant: ['tabular-nums'] }}>
             {`From ${cafe.name}, ${formatDistance(cafe.distanceM)} away`}
           </ThemedText>
+        )}
+
+        {blocked?.reason && (
+          <Banner
+            tone="warn"
+            title="You can’t order right now"
+            text={reasonSentence(blocked.cafe, blocked.reason)}
+          />
         )}
 
         {soldOut.length > 0 && (

@@ -25,8 +25,26 @@ export function openDb(file: string): DatabaseSync {
   }
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
+  addMissingColumns(db);
   seed(db);
   return db;
+}
+
+/**
+ * Columns added after a database was made: `CREATE TABLE IF NOT EXISTS` skips a table that
+ * exists, so an older database gets them here and keeps its data.
+ */
+function addMissingColumns(db: DatabaseSync) {
+  const added: [table: string, column: string, definition: string][] = [
+    ['cafes', 'opens_at', "TEXT NOT NULL DEFAULT '08:00'"],
+    ['cafes', 'hours_checked_at', 'TEXT'],
+  ];
+  for (const [table, column, definition] of added) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((existing) => existing.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
 }
 
 /** Runs once, on an empty database. Later starts keep your changes. */

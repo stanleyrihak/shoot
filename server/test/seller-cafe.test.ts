@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { closeAtClosingTime } from '../src/domain/opening.ts';
+import { applyOpeningHours } from '../src/domain/opening.ts';
 import { createTestApp, HERE, send, signInCustomer, signInSeller } from './helpers.ts';
 
 const NEW_ORDER = {
@@ -143,72 +143,84 @@ test('deleting the account removes the number from the café’s copy of its ord
   assert.equal(queue.find((o) => o.id === order.id)?.customerPhone, '');
 });
 
-test('the delivery radius is one of the choices, and range follows it', async () => {
+test('the delivery radius is any whole number of metres in range, and range follows it', async () => {
   const { app, customer, seller } = await setup();
-  const odd = await send(app, 'PATCH', '/seller/cafe', { radiusM: 150 }, seller);
-  assert.equal(odd.status, 400);
+  for (const odd of [49, 5001, 150.5, '300']) {
+    const refused = await send(app, 'PATCH', '/seller/cafe', { radiusM: odd }, seller);
+    assert.equal(refused.status, 400);
+  }
 
-  // The test café is 45m away: a 50m radius still reaches, then the stand moves ~1km off.
-  const set = await send(app, 'PATCH', '/seller/cafe', { radiusM: 2000 }, seller);
-  assert.equal(((await set.json()) as { radiusM: number }).radiusM, 2000);
+  // The test café is 45m away: then the stand moves ~1km off, still inside 1 350m.
+  const set = await send(app, 'PATCH', '/seller/cafe', { radiusM: 1350 }, seller);
+  assert.equal(((await set.json()) as { radiusM: number }).radiusM, 1350);
   await send(app, 'PATCH', '/seller/cafe', { coordinates: FAR }, seller);
   const created = await send(app, 'POST', '/orders', NEW_ORDER, customer);
   assert.equal(created.status, 201);
 });
 
-test('closing and opening the café, with a closing time', async () => {
+/** "10:00": the test clock's local time, `hours` from now, on the hour. */
+function clockTime(now: number, hours: number) {
+  const at = new Date(now + hours * 60 * 60_000);
+  return `${String(at.getHours()).padStart(2, '0')}:00`;
+}
+
+async function isOpenNow(app: Parameters<typeof send>[0]) {
+  const cafe = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
+    isOpen: boolean;
+  };
+  return cafe.isOpen;
+}
+
+test('closing and opening the café by hand, and setting its hours', async () => {
   const { app, deps, customer, seller } = await setup();
   const closed = await send(app, 'PATCH', '/seller/cafe', { isOpen: false }, seller);
   assert.equal(((await closed.json()) as { isOpen: boolean }).isOpen, false);
   const refused = await send(app, 'POST', '/orders', NEW_ORDER, customer);
   assert.equal(((await refused.json()) as { error: string }).error, 'cafe_closed');
 
-  // Opening needs a closing time later than now.
-  const now = new Date(deps.now());
-  const earlier = `${String(now.getHours() - 1).padStart(2, '0')}:00`;
-  const later = `${String(now.getHours() + 1).padStart(2, '0')}:00`;
-  const tooLate = await send(
-    app,
-    'PATCH',
-    '/seller/cafe',
-    { isOpen: true, openUntil: earlier },
-    seller,
-  );
-  assert.equal(((await tooLate.json()) as { error: string }).error, 'closing_time_passed');
+  // Opening after the closing time is fine: it stays open until the next one.
+  const earlier = clockTime(deps.now(), -1);
   const opened = await send(
     app,
     'PATCH',
     '/seller/cafe',
-    { isOpen: true, openUntil: later },
+    { isOpen: true, opensAt: '07:30', openUntil: earlier },
     seller,
   );
+  const cafe = (await opened.json()) as { isOpen: boolean; opensAt: string; openUntil: string };
   assert.deepEqual(
-    await opened.json().then((cafe) => {
-      const { isOpen, openUntil } = cafe as { isOpen: boolean; openUntil: string };
-      return { isOpen, openUntil };
-    }),
-    { isOpen: true, openUntil: later },
+    { isOpen: cafe.isOpen, opensAt: cafe.opensAt, openUntil: cafe.openUntil },
+    { isOpen: true, opensAt: '07:30', openUntil: earlier },
   );
+
+  const bad = await send(app, 'PATCH', '/seller/cafe', { opensAt: '7:30' }, seller);
+  assert.equal(bad.status, 400);
 });
 
-test('the café closes by itself at its closing time', async () => {
+test('the café opens and closes by itself at its times, once each', async () => {
   const { app, deps, clock, seller } = await setup();
-  const now = new Date(deps.now());
-  const later = `${String(now.getHours() + 1).padStart(2, '0')}:00`;
-  await send(app, 'PATCH', '/seller/cafe', { isOpen: true, openUntil: later }, seller);
+  const opensAt = clockTime(deps.now(), 1);
+  const closesAt = clockTime(deps.now(), 3);
+  await send(app, 'PATCH', '/seller/cafe', { isOpen: false, opensAt, openUntil: closesAt }, seller);
 
-  closeAtClosingTime(deps);
-  const before = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
-    isOpen: boolean;
-  };
-  assert.equal(before.isOpen, true);
+  applyOpeningHours(deps);
+  assert.equal(await isOpenNow(app), false);
 
   clock.advance(2 * 60 * 60_000);
-  closeAtClosingTime(deps);
-  const after = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
-    isOpen: boolean;
-  };
-  assert.equal(after.isOpen, false);
+  applyOpeningHours(deps);
+  assert.equal(await isOpenNow(app), true);
+
+  // Closed by hand during the day: the next check doesn't open it again.
+  await send(app, 'PATCH', '/seller/cafe', { isOpen: false }, seller);
+  clock.advance(60_000);
+  applyOpeningHours(deps);
+  assert.equal(await isOpenNow(app), false);
+
+  // Opened by hand again, then the closing time comes.
+  await send(app, 'PATCH', '/seller/cafe', { isOpen: true }, seller);
+  clock.advance(2 * 60 * 60_000);
+  applyOpeningHours(deps);
+  assert.equal(await isOpenNow(app), false);
 });
 
 test('a seller adds, edits and deletes a menu item', async () => {

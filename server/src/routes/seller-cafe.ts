@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { isClockTime, isPastClosing, MENU_SECTIONS, RADIUS_CHOICES_M } from '@shoot/shared';
+import { isClockTime, MENU_SECTIONS, RADIUS_MAX_M, RADIUS_MIN_M } from '@shoot/shared';
 import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
@@ -26,6 +26,15 @@ function menuImagePath(value: unknown) {
   return image;
 }
 
+/** "18:00": a 24-hour time, or 400. */
+function asClockTime(value: unknown, field: string) {
+  const time = asString(value, field, 5);
+  if (!isClockTime(time)) {
+    throw new HttpError(400, 'invalid_field', `"${field}" must be a time like 18:00.`, { field });
+  }
+  return time;
+}
+
 /** The seller's own café and menu: open, pause orders, sell from here, range, the menu. */
 export function sellerCafeRoutes(deps: Deps) {
   const { db } = deps;
@@ -36,8 +45,9 @@ export function sellerCafeRoutes(deps: Deps) {
    * cafe_paused. `coordinates` ("Sell from here"): the selling point, which the delivery range
    * is measured from. It can't move while an order is unfinished: the customer chose the café
    * by its distance, and the seller is walking from it. `radiusM`: how far the café delivers,
-   * one of RADIUS_CHOICES_M; orders already placed keep going. `isOpen` and `openUntil`
-   * ("18:00"): open or closed; at `openUntil` the server closes the café by itself.
+   * whole metres from RADIUS_MIN_M to RADIUS_MAX_M; orders already placed keep going. `isOpen`:
+   * open or closed by hand, until the next opening or closing time. `opensAt` and `openUntil`
+   * ("08:00", "18:00"): each day the server opens the café at one and closes it at the other.
    */
   app.patch('/seller/cafe', async (c) => {
     const { cafeId } = requireSeller(c, deps);
@@ -49,25 +59,11 @@ export function sellerCafeRoutes(deps: Deps) {
     const radiusM =
       body.radiusM === undefined
         ? undefined
-        : Number(asOneOf(String(body.radiusM), 'radiusM', RADIUS_CHOICES_M.map(String)));
+        : asInteger(body.radiusM, 'radiusM', RADIUS_MIN_M, RADIUS_MAX_M);
     const isOpen = body.isOpen === undefined ? undefined : asBoolean(body.isOpen, 'isOpen');
+    const opensAt = body.opensAt === undefined ? undefined : asClockTime(body.opensAt, 'opensAt');
     const openUntil =
-      body.openUntil === undefined ? undefined : asString(body.openUntil, 'openUntil', 5);
-    if (openUntil !== undefined && !isClockTime(openUntil)) {
-      throw new HttpError(400, 'invalid_field', '"openUntil" must be a time like 18:00.', {
-        field: 'openUntil',
-      });
-    }
-    const current = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
-    const willBeOpen = isOpen ?? current.is_open === 1;
-    const opening = isOpen !== undefined || openUntil !== undefined;
-    if (
-      opening &&
-      willBeOpen &&
-      isPastClosing(openUntil ?? current.open_until, new Date(deps.now()))
-    ) {
-      throw new HttpError(422, 'closing_time_passed', 'Pick a closing time later than now.');
-    }
+      body.openUntil === undefined ? undefined : asClockTime(body.openUntil, 'openUntil');
 
     if (coordinates) {
       const busy = db
@@ -90,6 +86,9 @@ export function sellerCafeRoutes(deps: Deps) {
     }
     if (isOpen !== undefined) {
       db.prepare('UPDATE cafes SET is_open = ? WHERE id = ?').run(isOpen ? 1 : 0, cafeId);
+    }
+    if (opensAt !== undefined) {
+      db.prepare('UPDATE cafes SET opens_at = ? WHERE id = ?').run(opensAt, cafeId);
     }
     if (openUntil !== undefined) {
       db.prepare('UPDATE cafes SET open_until = ? WHERE id = ?').run(openUntil, cafeId);

@@ -12,7 +12,8 @@ export type NearbyCafe = Cafe & {
   inRange: boolean;
 };
 
-function withDistance(cafes: Cafe[], from: Coordinates): NearbyCafe[] {
+/** Each café with its distance from `from` and whether it delivers there, closest first. */
+export function withDistance(cafes: Cafe[], from: Coordinates): NearbyCafe[] {
   return cafes
     .map((cafe) => {
       const distanceM = distanceInMetres(from, cafe.coordinates);

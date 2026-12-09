@@ -165,7 +165,9 @@ export type CafeChanges = {
   coordinates?: Coordinates;
   radiusM?: number;
   isOpen?: boolean;
-  /** "18:00": the café closes by itself then. */
+  /** "08:00": the café opens by itself then, each day. */
+  opensAt?: string;
+  /** "18:00": the café closes by itself then, each day. */
   openUntil?: string;
 };
 
