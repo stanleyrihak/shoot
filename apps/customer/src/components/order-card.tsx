@@ -78,7 +78,7 @@ export function LiveOrderCard({ order, label, title, detail, image, header, foot
             {title}
           </ThemedText>
           <ThemedText type="subhead" color="ink2">
-            {`${orderItemCount(order)} · to your spot`}
+            {`${orderItemCount(order)}, to your spot`}
           </ThemedText>
           {detail && (
             <ThemedText type="subhead" weight="semibold">
@@ -117,7 +117,7 @@ export function PastOrderRow({ order }: { order: Order }) {
       <View style={{ flex: 1, gap: 2 }}>
         <ThemedText weight="bold">{order.cafeName}</ThemedText>
         <ThemedText type="subhead" color="ink2" style={{ fontVariant: ['tabular-nums'] }}>
-          {`${shortDate(order.createdAt)} · ${orderItemCount(order)}`}
+          {`${shortDate(order.createdAt)}, ${orderItemCount(order)}`}
         </ThemedText>
         <ThemedText weight="semibold" style={{ fontVariant: ['tabular-nums'] }}>
           {formatPrice(order.totalCents)}

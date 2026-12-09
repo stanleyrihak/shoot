@@ -96,7 +96,7 @@ function Section({
   return (
     <View style={{ gap: 12 }}>
       <ThemedText type="label" color="ink2" accessibilityRole="header">
-        {`${title} · ${orders.length}`}
+        {`${title} (${orders.length})`}
       </ThemedText>
       {orders.map((order) => (
         <OrderTile

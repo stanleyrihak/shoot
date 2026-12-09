@@ -219,7 +219,7 @@ function CafeMenu({ cafe }: { cafe: NearbyCafe }) {
             trailing={formatPrice(cart.subtotalCents)}
             onPress={() => router.push('/checkout/cart')}
           >
-            {`View cart · ${formatItemCount(cart.itemCount)}`}
+            {`View cart (${formatItemCount(cart.itemCount)})`}
           </Button>
         </View>
       )}

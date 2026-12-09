@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { useMenu } from '@/data/queries';
 import { useUpdateMenuItem } from '@/data/use-menu-item';
 
-/** "4.20" for 420: how the price field starts. */
+/** "4,20" for 420: how the price field starts. It takes "4.20" too. */
 function priceText(cents: number) {
-  return (cents / 100).toFixed(2);
+  return (cents / 100).toFixed(2).replace('.', ',');
 }
 
 /** Edit one item, as a sheet over the Menu tab: its price and its description. */

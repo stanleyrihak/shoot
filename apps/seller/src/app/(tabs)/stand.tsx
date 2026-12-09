@@ -86,9 +86,14 @@ export default function StandScreen() {
         </View>
 
         <View style={{ marginTop: 'auto', gap: 8 }}>
-          <ThemedText type="subhead" color="ink2">
-            {seller ? `${seller.name} · ${seller.email}` : ' '}
-          </ThemedText>
+          <View>
+            <ThemedText type="subhead" weight="semibold">
+              {seller?.name ?? ' '}
+            </ThemedText>
+            <ThemedText type="subhead" color="ink2">
+              {seller?.email ?? ' '}
+            </ThemedText>
+          </View>
           <Button variant="secondary" onPress={signOut}>
             {'Sign out'}
           </Button>

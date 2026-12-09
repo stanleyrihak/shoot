@@ -118,7 +118,7 @@ export default function CartScreen() {
         <CheckoutSteps current={1} />
         {cafe && (
           <ThemedText color="ink2" style={{ fontVariant: ['tabular-nums'] }}>
-            {`From ${cafe.name} · ${formatDistance(cafe.distanceM)} away`}
+            {`From ${cafe.name}, ${formatDistance(cafe.distanceM)} away`}
           </ThemedText>
         )}
 

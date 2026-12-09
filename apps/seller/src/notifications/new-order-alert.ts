@@ -54,7 +54,7 @@ export async function alertNewOrder(order: Order) {
   await Notifications.scheduleNotificationAsync({
     content: {
       title: `New order #${order.number}`,
-      body: `${itemCount(order)} · accept within 5 minutes`,
+      body: `${itemCount(order)}, accept within 5 minutes`,
       sound: 'default',
       data: { orderId: order.id },
     },

@@ -99,10 +99,13 @@ function MenuRow({ item }: { item: MenuItem }) {
           {item.name}
         </ThemedText>
         <ThemedText type="subhead" color="ink2" style={{ fontVariant: ['tabular-nums'] }}>
-          {item.soldOut
-            ? `${formatPrice(item.priceCents)} · Sold out`
-            : formatPrice(item.priceCents)}
+          {formatPrice(item.priceCents)}
         </ThemedText>
+        {item.soldOut && (
+          <ThemedText type="subhead" weight="semibold" color="ink2">
+            {'Sold out'}
+          </ThemedText>
+        )}
         {update.isError && (
           <ThemedText type="caption" color="error" accessibilityRole="alert">
             {'Didn’t save. Try again.'}

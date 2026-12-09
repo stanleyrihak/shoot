@@ -22,7 +22,7 @@ import { useQueue, useTrack } from '@/data/queries';
 import { actionErrorMessage, useOrderActions } from '@/data/use-order-actions';
 import { useShareMode } from '@/location/share-position-provider';
 import { useSession } from '@/providers/session-provider';
-import { ago, formatPrice } from '@/utils/format';
+import { formatWhen, formatPrice } from '@/utils/format';
 
 const GUTTER = 24;
 
@@ -89,7 +89,12 @@ export default function OrderScreen() {
             </ThemedText>
             {order.status === 'received' && <Countdown order={order} now={now} />}
           </View>
-          <ThemedText color="ink2">{`${STATUS_TEXT[order.status]} · ${ago(order.createdAt, now)}`}</ThemedText>
+          <View>
+            <ThemedText color="ink2">{STATUS_TEXT[order.status]}</ThemedText>
+            <ThemedText type="subhead" color="ink2">
+              {`Ordered ${formatWhen(order.createdAt, now)}`}
+            </ThemedText>
+          </View>
         </View>
 
         <Delivery order={order} />

@@ -95,8 +95,8 @@ export default function OrdersScreen() {
                     {left === null
                       ? `Waiting for ${order.cafeName} to accept`
                       : left > 0
-                        ? `Arriving at ${readyTime(order)} · in ~${left} min`
-                        : `Arriving at ${readyTime(order)} · any moment now`}
+                        ? `Arriving at ${readyTime(order)}, in ~${left} min`
+                        : `Arriving at ${readyTime(order)}, any moment now`}
                   </ThemedText>
                 }
               />

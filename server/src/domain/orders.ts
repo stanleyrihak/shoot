@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { ACCEPT_WINDOW_MS, canMove, type DeclineReason } from '@shoot/shared';
+import { ACCEPT_WINDOW_MS, canMove, type DeclineReason, formatDistance } from '@shoot/shared';
 
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
@@ -179,7 +179,7 @@ export async function createOrder(
     distanceInMetres(input.coordinates, { latitude: cafe.latitude, longitude: cafe.longitude }),
   );
   if (distanceM > cafe.radius_m) {
-    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${cafe.radius_m} m.`, {
+    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
       distanceM,
       radiusM: cafe.radius_m,
     });
@@ -304,7 +304,7 @@ export async function confirmPayment(deps: Deps, userId: string, orderId: string
     if (distanceM > cafe.radius_m) {
       await release(deps, order);
       await move(deps, order, 'abandoned', 'abandoned');
-      throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${cafe.radius_m} m.`, {
+      throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
         distanceM,
         radiusM: cafe.radius_m,
       });
@@ -463,7 +463,7 @@ export async function updateSpot(
     }),
   );
   if (distanceM > cafe.radius_m) {
-    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${cafe.radius_m} m.`, {
+    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
       distanceM,
       radiusM: cafe.radius_m,
     });

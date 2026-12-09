@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Countdown } from '@/components/countdown';
-import { ago, formatPrice, itemCount } from '@/utils/format';
+import { formatWhen, formatPrice, itemCount } from '@/utils/format';
 
 /** How a finished order ended, next to its time, so the list says what happened to it. */
 const ENDED: Partial<Record<Order['status'], string>> = {
@@ -55,13 +55,13 @@ export function OrderTile({ order, now, onPress, actions }: Props) {
             {`#${order.number}`}
           </ThemedText>
           <ThemedText type="subhead" color="ink2" style={{ flex: 1 }}>
-            {`${itemCount(order)} · ${formatPrice(order.totalCents)}`}
+            {`${itemCount(order)}, ${formatPrice(order.totalCents)}`}
           </ThemedText>
           {isNew ? (
             <Countdown order={order} now={now} />
           ) : (
             <ThemedText type="label" color="ink2">
-              {ago(order.createdAt, now)}
+              {formatWhen(order.createdAt, now)}
             </ThemedText>
           )}
         </View>
