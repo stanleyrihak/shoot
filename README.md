@@ -84,6 +84,15 @@ cd apps/customer && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --dev
 cd apps/seller && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --device --configuration Release
 ```
 
+**TestFlight** (iPhone testers, no cable): the apps are in the `sebav` Expo account and use Sebastiaan's Apple developer account. One command per app builds on EAS and uploads to App Store Connect. The first time, it asks you to sign in to Apple and sets up the certificates. The `testflight` profile has the same address inside as `demo`.
+
+```bash
+cd apps/customer && npx eas-cli@latest build --platform ios --profile testflight --auto-submit
+cd apps/seller && npx eas-cli@latest build --platform ios --profile testflight --auto-submit
+```
+
+Once Apple has processed a build (15–30 minutes), add testers in App Store Connect → the app → TestFlight → Internal Testing. Internal testers need no review from Apple, but must be on the team first (Users and Access). They install the TestFlight app and accept the invite. The server and the tunnel must run whenever they use the apps.
+
 **On the day,** two terminals:
 
 ```bash
