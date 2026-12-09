@@ -80,7 +80,7 @@ The limits count per phone number for an hour, and a successful sign-in starts a
 | Request | Answer |
 |---|---|
 | `GET /config` | `{ payments: 'stripe' \| 'fake', stripePublishableKey }`. No sign-in. The key comes from `STRIPE_PUBLISHABLE_KEY`; null without Stripe or when it's missing. |
-| `GET /cafes?latitude=&longitude=` | Live cafés: `id, name, image, coverImage, coordinates, radiusM, openUntil, isOpen, openingHours, isPaused, readyInMin, deliveryFeeCents, categories, phone, status` |
+| `GET /cafes?latitude=&longitude=` | Live cafés: `id, name, image, coverImage, coordinates, radiusM, openUntil, isOpen, openingHours, isPaused, readyInMin, deliveryFeeCents, categories, phone, status, takesPayments` |
 | `GET /cafes/:id` | One café. |
 
 `isOpen` comes from the café's `openingHours` (`{ mon: { opens: "07:30", closes: "18:00" } | null, …, sun }`), in the café's time zone, so the phone's clock doesn't matter. `openUntil` is today's closing time while the café is open, and `""` when it's closed. The test cafés have no opening hours (`null`) and are always open. A café that is still setting up (`status: "draft"`) isn't listed and is 404 everywhere a customer looks.
@@ -191,7 +191,7 @@ Another café's item gives 404 `item_not_found`. Café and menu photos are serve
 
 Each café that signs up gets its own Stripe account. Customers pay the café directly, Stripe pays the café out, and Shoot takes €0.10 per order (Stripe's "application fee"). The café gets the full Stripe Dashboard with its own login, Stripe bills the café for its card fees, and Stripe carries any losses a café can't pay back, so Shoot pays no Connect fees.
 
-A café takes orders only once Stripe lets its own account take payments. Before that, `POST /orders` is 409 `cafe_not_ready`, because the money would otherwise land on Shoot's account. That includes the test cafés, which have no account: to order from one with Stripe on, sign in as its seller and set up payments (in test mode Stripe accepts test values, like `000-000` for the SMS code). With fake payments (no Stripe key) every café has a pretend account, so everything works without Stripe.
+A café takes orders only once Stripe lets its own account take payments. Before that, cafés show `takesPayments: false` (the customer app shows "Setting up" and doesn't open them), and `POST /orders` is 409 `cafe_not_ready`, because the money would otherwise land on Shoot's account. That includes the test cafés, which have no account: to order from one with Stripe on, sign in as its seller and set up payments (in test mode Stripe accepts test values, like `000-000` for the SMS code). With fake payments (no Stripe key) every café has a pretend account, so everything works without Stripe.
 
 | Request | Answer |
 |---|---|

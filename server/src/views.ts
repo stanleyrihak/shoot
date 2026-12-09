@@ -75,8 +75,11 @@ export function absolute(origin: string, path: string): string {
   return path.startsWith('http') ? path : `${origin}${path}`;
 }
 
-/** `now` decides isOpen and openUntil, from the café's opening hours. */
-export function toCafe(row: CafeRow, origin: string, now: number) {
+/**
+ * `now` decides isOpen and openUntil, from the café's opening hours. `takesPayments` comes from
+ * takesPayments() in domain/cafe-payments.ts.
+ */
+export function toCafe(row: CafeRow, origin: string, now: number, takesPayments: boolean) {
   const { isOpen, openUntil } = openState(row, now);
   return {
     id: row.id,
@@ -95,6 +98,8 @@ export function toCafe(row: CafeRow, origin: string, now: number) {
     categories: JSON.parse(row.categories) as string[],
     phone: row.phone,
     status: row.status,
+    // False while the café sets up its Stripe account: the app shows "Setting up".
+    takesPayments,
   };
 }
 

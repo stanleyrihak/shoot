@@ -106,6 +106,10 @@ const FILTER = {
 
 test('fake payments: a café without an account takes orders on a pretend one', async () => {
   const { app, customer } = await setup();
+  const cafe = (await (await send(app, 'GET', '/cafes/kampuskuppi')).json()) as {
+    takesPayments: boolean;
+  };
+  assert.equal(cafe.takesPayments, true);
   const created = await send(app, 'POST', '/orders', FILTER, customer);
   assert.equal(created.status, 201);
   const { order, payment } = (await created.json()) as Placed;
@@ -124,7 +128,12 @@ test('Stripe: only a café whose own account can take payments takes orders', as
     return [response.status, ((await response.json()) as { error?: string }).error];
   };
 
+  const takes = async (id: string) =>
+    ((await (await send(app, 'GET', `/cafes/${id}`)).json()) as { takesPayments: boolean })
+      .takesPayments;
+
   // No account at all: the money would go to Shoot's account, so no order.
+  assert.equal(await takes('kampuskuppi'), false);
   assert.deepEqual(await refused(FILTER), [409, 'cafe_not_ready']);
 
   // An account, but Stripe doesn't let it take payments yet (onboarding not finished).
@@ -132,9 +141,11 @@ test('Stripe: only a café whose own account can take payments takes orders', as
     "UPDATE cafes SET stripe_account = 'acct_saari', payments_ready = ? WHERE id = 'saaripaahtimo'",
   );
   setAccount.run(0);
+  assert.equal(await takes('saaripaahtimo'), false);
   assert.deepEqual(await refused(CAPPUCCINO), [409, 'cafe_not_ready']);
 
   setAccount.run(1);
+  assert.equal(await takes('saaripaahtimo'), true);
   const created = await send(app, 'POST', '/orders', CAPPUCCINO, customer);
   assert.equal(created.status, 201);
   const { payment } = (await created.json()) as Placed;

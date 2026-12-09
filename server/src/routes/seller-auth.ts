@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { hashPassword, hashPasswordSync, verifyPassword } from '../auth/passwords.ts';
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { takesPayments } from '../domain/cafe-payments.ts';
 import { missingToGoLive } from '../domain/go-live.ts';
 import { normalizeInviteCode } from '../domain/invites.ts';
 import { HttpError } from '../errors.ts';
@@ -47,7 +48,7 @@ export function sellerAuthRoutes(deps: Deps) {
       id: staff.id,
       name: staff.name,
       email: staff.email,
-      cafe: toCafe(cafe, origin, deps.now()),
+      cafe: toCafe(cafe, origin, deps.now(), takesPayments(deps, cafe)),
       missingToGoLive: cafe.status === 'live' ? [] : missingToGoLive(db, cafe),
     };
   }

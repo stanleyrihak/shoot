@@ -35,6 +35,11 @@ export type Cafe = {
   isPaused: boolean;
   /** For the Call button: "+358 40 123 4501". */
   phone: string;
+  /**
+   * False while the café sets up its Stripe account: it can't be paid yet, so it takes no
+   * orders. The customer app shows it as "Setting up" and doesn't open it.
+   */
+  takesPayments: boolean;
   /** `draft` while a café that signed up sets up (only its seller sees it), then `live`. */
   status: 'draft' | 'live';
   /** Null for a café without hours (the test cafés): it's open while `isOpen` says so. */

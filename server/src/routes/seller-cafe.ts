@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
-import { checkPaymentsReady } from '../domain/cafe-payments.ts';
+import { checkPaymentsReady, takesPayments } from '../domain/cafe-payments.ts';
 import { describeSteps, missingToGoLive } from '../domain/go-live.ts';
 import { parseOpeningHours } from '../domain/hours.ts';
 import { HttpError } from '../errors.ts';
@@ -115,7 +115,7 @@ export function sellerCafeRoutes(deps: Deps) {
       ).run(...Object.values(profile), cafeId);
     }
     const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
-    return c.json(toCafe(cafe, originOf(c), deps.now()));
+    return c.json(toCafe(cafe, originOf(c), deps.now(), takesPayments(deps, cafe)));
   });
 
   /**
@@ -130,7 +130,7 @@ export function sellerCafeRoutes(deps: Deps) {
     const column = kind === 'image' ? 'image' : 'cover_image';
     db.prepare(`UPDATE cafes SET ${column} = ? WHERE id = ?`).run(stored, cafeId);
     const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
-    return c.json(toCafe(cafe, originOf(c), deps.now()));
+    return c.json(toCafe(cafe, originOf(c), deps.now(), takesPayments(deps, cafe)));
   });
 
   /**
@@ -152,7 +152,8 @@ export function sellerCafeRoutes(deps: Deps) {
       }
       db.prepare("UPDATE cafes SET status = 'live' WHERE id = ?").run(cafeId);
     }
-    return c.json(toCafe(getCafeRow(db, cafeId), originOf(c), deps.now()));
+    const published = getCafeRow(db, cafeId);
+    return c.json(toCafe(published, originOf(c), deps.now(), takesPayments(deps, published)));
   });
 
   /** One of this café's menu items, or 404: another café's item can't be changed. */

@@ -14,6 +14,11 @@ export function paymentAccountFor(deps: Deps, cafe: CafeRow): string | null {
   return cafe.stripe_account && cafe.payments_ready === 1 ? cafe.stripe_account : null;
 }
 
+/** Whether the café can be paid, so take orders (paymentAccountFor gives an account). */
+export function takesPayments(deps: Deps, cafe: CafeRow): boolean {
+  return paymentAccountFor(deps, cafe) !== null;
+}
+
 /**
  * Asks Stripe whether the café's own account can take card payments, and remembers the answer
  * in `payments_ready` (what /seller/me's checklist shows). False before the café has an
