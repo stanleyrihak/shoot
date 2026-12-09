@@ -223,12 +223,17 @@ function toAppError(error: unknown): unknown {
 
 /**
  * 2.8 "Confirm payment", step 1: uploads the photos, then the server checks the order and
- * reserves the money. Nothing is charged yet. Returns the new order's id and the secret
- * Stripe's payment sheet needs (null with the server's fake payments).
+ * reserves the money. Nothing is charged yet. Returns the new order's id, the secret
+ * Stripe's payment sheet needs (null with the server's fake payments), and the café's own
+ * Stripe account the payment is on (null when it's on Shoot's, like the test cafés').
  */
-export async function startOrder(
-  input: PlaceOrderInput,
-): Promise<{ orderId: string; clientSecret: string | null }> {
+export type StartedOrder = {
+  orderId: string;
+  clientSecret: string | null;
+  stripeAccountId: string | null;
+};
+
+export async function startOrder(input: PlaceOrderInput): Promise<StartedOrder> {
   try {
     const delivery =
       input.delivery.kind === 'photos'
@@ -246,9 +251,13 @@ export async function startOrder(
 
     const { order, payment } = await request<{
       order: Order;
-      payment: { clientSecret: string | null };
+      payment: { clientSecret: string | null; stripeAccountId: string | null };
     }>('/orders', { method: 'POST', json: { ...input, delivery } });
-    return { orderId: order.id, clientSecret: payment.clientSecret };
+    return {
+      orderId: order.id,
+      clientSecret: payment.clientSecret,
+      stripeAccountId: payment.stripeAccountId,
+    };
   } catch (error) {
     throw toAppError(error);
   }

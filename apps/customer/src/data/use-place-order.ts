@@ -10,6 +10,7 @@ import {
   type PlaceOrderInput,
   PriceChangedError,
   type ServerConfig,
+  type StartedOrder,
   startOrder,
 } from '@/data/api';
 import { CONFIG_KEY, useNearbyCafe } from '@/data/queries';
@@ -39,7 +40,7 @@ export function usePlaceOrder() {
    * starting a second order with a second reservation.
    * A ref, not state: it's bookkeeping between tries, nothing on screen depends on it.
    */
-  const started = useRef<{ orderId: string; clientSecret: string | null } | null>(null);
+  const started = useRef<StartedOrder | null>(null);
 
   async function confirm(orderId: string) {
     try {
@@ -100,14 +101,18 @@ export function usePlaceOrder() {
       if (!started.current) {
         started.current = await start(config);
       }
-      const { orderId, clientSecret } = started.current;
+      const { orderId, clientSecret, stripeAccountId } = started.current;
       // With Stripe: its sheet reserves the money. A closed sheet keeps the order and its
       // client secret, so paying again uses the same PaymentIntent, not a second one.
       if (clientSecret) {
-        await payWithStripe(config.stripePublishableKey, clientSecret);
+        // On the café's own Stripe account when it has one: the customer pays the café.
+        await payWithStripe(config.stripePublishableKey, clientSecret, {
+          name: cafe?.name ?? 'Shoot',
+          stripeAccountId,
+        });
         // Paid: the money is held. If confirming fails now (a network blip), "Try again" only
         // confirms. Stripe won't open its sheet again for a payment that's already done.
-        started.current = { orderId, clientSecret: null };
+        started.current = { orderId, clientSecret: null, stripeAccountId };
       }
       return confirm(orderId);
     },

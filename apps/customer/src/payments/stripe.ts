@@ -63,24 +63,38 @@ export class StripeSheetError extends Error {
   }
 }
 
+/** The key and café account Stripe was last set up with: one café's payment at a time. */
 let initialisedWith: string | null = null;
 
 /**
  * Reserves the money with Stripe's own payment sheet, for one PaymentIntent the server created
  * (manual capture: the café takes it only when it accepts). Stripe draws the card form and
  * Google Pay; the card number never touches our app or server.
+ *
+ * `cafe.stripeAccountId`: the café's own Stripe account the payment is on. The customer then
+ * pays the café directly, and Stripe must look for the payment there. Null for a payment on
+ * Shoot's account (the test cafés). `cafe.name` is who the sheet says the customer pays.
  */
-export async function payWithStripe(publishableKey: string | null, clientSecret: string) {
+export async function payWithStripe(
+  publishableKey: string | null,
+  clientSecret: string,
+  cafe: { name: string; stripeAccountId: string | null },
+) {
   if (!publishableKey) throw new PaymentsNotSetUpError();
-  if (initialisedWith !== publishableKey) {
+  const setup = `${publishableKey}|${cafe.stripeAccountId ?? ''}`;
+  if (initialisedWith !== setup) {
     // urlScheme: where a bank's 3-D Secure page sends the customer back to.
-    await initStripe({ publishableKey, urlScheme: String(Constants.expoConfig?.scheme) });
-    initialisedWith = publishableKey;
+    await initStripe({
+      publishableKey,
+      stripeAccountId: cafe.stripeAccountId ?? undefined,
+      urlScheme: String(Constants.expoConfig?.scheme),
+    });
+    initialisedWith = setup;
   }
 
   const init = await initPaymentSheet({
     paymentIntentClientSecret: clientSecret,
-    merchantDisplayName: 'Shoot',
+    merchantDisplayName: cafe.stripeAccountId ? cafe.name : 'Shoot',
     appearance: APPEARANCE,
     returnURL: `${String(Constants.expoConfig?.scheme)}://stripe-redirect`,
     defaultBillingDetails: { address: { country: 'FI' } },
