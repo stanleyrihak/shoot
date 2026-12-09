@@ -7,7 +7,8 @@ The backend for the customer app and the seller app: accounts, cafés and menus,
 ```bash
 npm run dev -w @shoot/server     # from the repo root; restarts when you save a file
 npm run reset -w @shoot/server   # deletes the database and photos (needed after a table changes)
-npm run check -w @shoot/server   # types and tests
+npm run check -w @shoot/server   # types, formatting and tests
+npm run format:fix -w @shoot/server  # formats the code with Prettier
 ```
 
 The terminal prints the address your phone can use, the development SMS code, the seller sign-in, whether payments are real, and every request.
@@ -20,16 +21,18 @@ Put them in `server/.env.local` (git ignores it) or on the command line.
 |---|---|---|
 | `PORT` | `4000` | The port. |
 | `DATA_DIR` | `server/data` | The database file and uploaded photos. |
-| `SMS_CODE` | `123456` | The code every number gets. Empty gives random codes, printed in the terminal. |
+| `SMS_CODE` | `123456` | The code every number gets, in development. Empty gives random codes, printed in the terminal. Production always uses random codes. |
+| `SEED_SELLER_PASSWORD` | `1234` | The test sellers' password, in development. Every start applies it, so changing it needs no reset. `npm run tunnel` refuses to open with `1234` or anything shorter than 8 characters. |
+| `DEV_ROUTES` | | `1` turns on the `/dev` routes, which need no sign-in. Never in production; the tunnel refuses to open with it. |
 | `STRIPE_SECRET_KEY` | | A Stripe test key (`sk_test_…`). Without it, payments are fake and every payment from the app goes through. |
 | `STRIPE_PUBLISHABLE_KEY` | | The matching `pk_test_…` key. `GET /config` hands it to the app for Stripe's payment sheet. |
-| `NODE_ENV` | | `production` turns off the `/dev` routes and SVG uploads. |
+| `NODE_ENV` | | `production`: no test sellers, no fixed SMS code, no `/dev` routes. The server won't start without both Stripe keys. |
 | `TUNNEL_URL` | | The fixed ngrok address for `npm run tunnel` (one is free: dashboard.ngrok.com → Domains). Without it, ngrok picks a random address. |
 
 ### Accounts for testing
 
 - **Customer.** Any phone number, code `123456`.
-- **Seller.** Password `1234`: `seller@shoot.com` (Casablanca), `seller2@shoot.com` (BlueBell), `seller3@shoot.com` (SantaMonica).
+- **Seller.** `seller@shoot.com` (Casablanca), `seller2@shoot.com` (BlueBell), `seller3@shoot.com` (SantaMonica). Password: `SEED_SELLER_PASSWORD`, or `1234` without it. The terminal prints it when the server starts.
 - **More sellers.** `npm run create-seller -w @shoot/server -- --cafe saaripaahtimo --email anna@example.com --name Anna --password 'a long password'`
 
 ### Test data
@@ -61,8 +64,10 @@ An error has a status code and a body like this. The apps use `error`, people re
 
 | Request | Answer |
 |---|---|
-| `POST /auth/code` `{ phone }` | 204. Texts a code (here: always `123456`). `phone` like `+358401234567`. |
-| `POST /auth/verify` `{ phone, code }` | `{ token, user }`. Creates the account the first time. Errors: `wrong_code`, `code_expired` (also after 5 wrong tries). |
+| `POST /auth/code` `{ phone }` | 204. Texts a code (here: always `123456`). `phone` like `+358401234567`. Error: 429 `too_many_codes` after 5 codes in an hour. |
+| `POST /auth/verify` `{ phone, code }` | `{ token, user }`. Creates the account the first time. Errors: `wrong_code`, `code_expired` (also after 5 wrong tries), 429 `too_many_attempts` after 10 wrong tries in an hour, whatever the number of codes. |
+
+The limits count per phone number for an hour, and a successful sign-in starts a fresh hour. A 429 has `retryAfterS`, the seconds to wait.
 | `POST /auth/sign-out` | 204. |
 | `GET /me` | `{ id, phone, createdAt }` |
 | `POST /me/phone` `{ phone, code }` | The user with the new number. Send `/auth/code` to the new number first. Error: `phone_taken`. |
@@ -81,7 +86,9 @@ An error has a status code and a body like this. The apps use `error`, people re
 
 ### Photos
 
-`POST /uploads` with the photo's bytes as the body and `Content-Type: image/jpeg` (or `image/png`). Answers 201 `{ url, path }`. Put `path` in the order. Photos are deleted when the order ends.
+`POST /uploads` with the photo's bytes as the body and `Content-Type: image/jpeg` (or `image/png`). Answers 201 `{ url, path }`. Put `path` in the order.
+
+A photo belongs to the customer who uploaded it, and to one order. An order with someone else's photo, a photo another order uses, or the same photo twice is 400 `invalid_field`. Photos are deleted when the order ends, and a photo no order takes within 30 minutes is deleted too.
 
 ### Orders: the customer
 
@@ -190,6 +197,8 @@ Only while an order is `on-the-way`. The server keeps the latest position per si
 Errors: 404 `order_not_found` for an order that isn't yours, 409 `status_conflict` when it isn't on the way, 400 for bad coordinates. Positions go in over HTTP, not the WebSocket, because the seller's phone sends them from a background task while the app's live connection is closed.
 
 ### Development only
+
+Only with `DEV_ROUTES=1`, never in production. They need no sign-in, so anyone who can reach the server could use them.
 
 | Request | What it does |
 |---|---|

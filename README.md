@@ -21,7 +21,7 @@ cd apps/customer && npx expo start --dev-client  # the customer app
 cd apps/seller && npx expo start --dev-client    # the seller app
 ```
 
-Your phone and your computer must be on the same Wi-Fi. In development, the SMS code is always `123456`, and the seller app signs in with `seller@shoot.com` / `1234`.
+Your phone and your computer must be on the same Wi-Fi. In development, the SMS code is always `123456`, and the seller app signs in with `seller@shoot.com` and the password the server prints when it starts (`1234` unless you set `SEED_SELLER_PASSWORD` in `server/.env.local`).
 
 Both apps need a development build (they use native modules Expo Go doesn't have). Each app runs on both platforms:
 
@@ -69,6 +69,8 @@ The maps on Android need a Google Maps API key; the iPhone uses Apple Maps witho
 On demo day nothing depends on the Wi-Fi: the laptop runs the server, and an HTTPS tunnel (ngrok, with a fixed address) makes it reachable from both phones, also on mobile data. All builds have that address inside: no `npx expo start` needed.
 
 **Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git). Claim your free fixed address under Domains, then put it in `server/.env.local` as `TUNNEL_URL=https://<your-address>.ngrok-free.dev`. The same address goes in the `demo` profile of `apps/customer/eas.json` and `apps/seller/eas.json` (`EXPO_PUBLIC_API_URL`), and in the iPhone commands below. Rebuild the demo apps after changing it: the address is inside each build.
+
+Also set `SEED_SELLER_PASSWORD` in `server/.env.local` to a password of at least 8 characters. Through the tunnel anyone with the address can reach the server, and `1234` is in this README, so `npm run tunnel` refuses to open without it (and with `DEV_ROUTES=1`).
 
 **The builds** (rebuild the iPhone one at most 7 days before the demo: a free Apple account's apps stop opening after that):
 
