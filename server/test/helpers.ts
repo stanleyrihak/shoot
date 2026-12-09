@@ -85,6 +85,17 @@ export async function signInSeller(
   return token;
 }
 
+/** Uploads a photo the way the app does (raw JPEG bytes) and returns its path. */
+export async function uploadPhoto(app: App, token: string): Promise<string> {
+  const response = await app.request('http://test.local/uploads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${token}` },
+    body: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
+  });
+  const { path } = (await response.json()) as { path: string };
+  return path;
+}
+
 /** Where the tests stand: the cafés are placed around this point. */
 export const HERE = { latitude: 60.45, longitude: 22.27 };
 

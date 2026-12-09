@@ -8,7 +8,7 @@ import { type Coordinates, distanceInMetres } from '../geo.ts';
 import { getCafeRow } from '../routes/cafes.ts';
 import type { MenuItemRow, OrderRow } from '../views.ts';
 import type { OrderEvent } from './events.ts';
-import { deletePhoto, deletePhotos } from './photos.ts';
+import { claimPhotos, deletePhoto, deletePhotos, unclaimPhoto } from './photos.ts';
 
 // Every rule about an order's life lives here: what it takes to place one, who may move it to
 // which status, and what happens to the money and the photos on the way. The routes only
@@ -212,6 +212,8 @@ export async function createOrder(
   }
 
   let delivery;
+  // The order's photos: checked and taken below, once everything else is fine.
+  let photos: { field: string; path: string }[] = [];
   if (input.delivery.kind === 'spot') {
     const spot = db
       .prepare('SELECT label FROM spots WHERE cafe_id = ? AND code = ?')
@@ -221,12 +223,13 @@ export async function createOrder(
     }
     delivery = { kind: 'spot', spotLabel: spot.label, coordinates: input.coordinates };
   } else {
-    delivery = {
-      kind: 'photos',
-      selfie: uploadPath(input.delivery.selfie, 'delivery.selfie'),
-      spot: uploadPath(input.delivery.spot, 'delivery.spot'),
-      coordinates: input.coordinates,
-    };
+    const selfie = uploadPath(input.delivery.selfie, 'delivery.selfie');
+    const spotPhoto = uploadPath(input.delivery.spot, 'delivery.spot');
+    photos = [
+      { field: 'delivery.selfie', path: selfie },
+      { field: 'delivery.spot', path: spotPhoto },
+    ];
+    delivery = { kind: 'photos', selfie, spot: spotPhoto, coordinates: input.coordinates };
   }
 
   const subtotalCents = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
@@ -235,11 +238,21 @@ export async function createOrder(
     throw new HttpError(409, 'price_changed', `Prices at ${cafe.name} changed.`, { totalCents });
   }
 
+  // The photos must be the customer's own and unused. They become this order's before the
+  // first `await`, so a second order sent at the same moment can't take them too.
+  const id = randomUUID();
+  claimPhotos(deps, userId, id, photos);
+
   // Every check passed: now reserve. This charges nothing yet.
-  const { paymentId, clientSecret } = await deps.payments.reserve(
-    totalCents,
-    input.payment.methodId,
-  );
+  let reservation: { paymentId: string; clientSecret: string | null };
+  try {
+    reservation = await deps.payments.reserve(totalCents, input.payment.methodId);
+  } catch (error) {
+    // No order after all: the photos are free again for the next try.
+    for (const photo of photos) unclaimPhoto(deps, id, photo.path);
+    throw error;
+  }
+  const { paymentId, clientSecret } = reservation;
 
   const customer = db.prepare('SELECT phone FROM users WHERE id = ?').get(userId) as {
     phone: string;
@@ -248,7 +261,6 @@ export async function createOrder(
   const { last } = db.prepare('SELECT MAX(number) AS last FROM orders').get() as {
     last: number | null;
   };
-  const id = randomUUID();
   db.prepare(
     `INSERT INTO orders (id, number, user_id, cafe_id, cafe_name, cafe_image, lines, note,
        subtotal_cents, delivery_fee_cents, total_cents, delivery, payment_id, payment_method_id,
@@ -489,10 +501,13 @@ export async function updateSpot(
     if (old.kind !== 'photos' || !old.selfie) {
       throw new HttpError(422, 'needs_selfie', 'This order has no selfie: scan the code instead.');
     }
+    // Like at checkout: the new spot photo must be the customer's own, and unused.
+    const spotPhoto = uploadPath(input.delivery.spot, 'delivery.spot');
+    claimPhotos(deps, userId, order.id, [{ field: 'delivery.spot', path: spotPhoto }]);
     delivery = {
       kind: 'photos',
       selfie: old.selfie,
-      spot: uploadPath(input.delivery.spot, 'delivery.spot'),
+      spot: spotPhoto,
       coordinates: input.coordinates,
     };
   }
@@ -501,6 +516,8 @@ export async function updateSpot(
     .prepare('UPDATE orders SET delivery = ?, updated_at = ? WHERE id = ? AND status = ?')
     .run(JSON.stringify(delivery), iso(deps.now()), order.id, order.status);
   if (changes !== 1) {
+    // The new photo stays unused, and the timer deletes it.
+    if (delivery.spot && delivery.spot !== old.spot) unclaimPhoto(deps, order.id, delivery.spot);
     throw new HttpError(409, 'status_conflict', 'The order changed in the meantime.');
   }
 

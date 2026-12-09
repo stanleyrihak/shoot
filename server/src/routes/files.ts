@@ -7,6 +7,7 @@ import { bodyLimit } from 'hono/body-limit';
 
 import { requireUser } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { recordUpload } from '../domain/photos.ts';
 import { HttpError } from '../errors.ts';
 import { originOf } from '../request.ts';
 
@@ -54,8 +55,9 @@ export function fileRoutes(deps: Deps) {
    * Uploads one photo (the 2.4 selfie or spot photo), sent as the raw request body with
    * Content-Type image/jpeg. Returns its URL and path; the app puts the path in the order.
    *
-   * The file name is a random UUID, so nobody can guess another user's photo address.
-   * The order deletes its photos when it ends.
+   * The file name is a random UUID, so nobody can guess another user's photo address. The
+   * upload is recorded as this customer's: only their own orders can use it. The order
+   * deletes its photos when it ends.
    */
   app.post(
     '/uploads',
@@ -66,7 +68,7 @@ export function fileRoutes(deps: Deps) {
       },
     }),
     async (c) => {
-      requireUser(c, deps);
+      const user = requireUser(c, deps);
       const type = c.req.header('content-type') ?? '';
       const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
       // The app's dev-only sample selfie is an SVG drawing. SVG can carry scripts, so a real
@@ -83,6 +85,7 @@ export function fileRoutes(deps: Deps) {
 
       const name = `${randomUUID()}${extension}`;
       await writeFile(path.join(deps.uploadsDir, name), body);
+      recordUpload(deps, user.id, `/uploads/${name}`);
       return c.json({ url: `${originOf(c)}/uploads/${name}`, path: `/uploads/${name}` }, 201);
     },
   );

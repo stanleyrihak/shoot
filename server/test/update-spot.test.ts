@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -12,6 +11,7 @@ import {
   signInCustomer,
   signInSeller,
   startLive,
+  uploadPhoto,
   wait,
 } from './helpers.ts';
 
@@ -36,13 +36,6 @@ const SPOT_ORDER = {
   delivery: { kind: 'spot', spotCode: 'shoot-spot:saari-table-4' },
   payment: { methodId: 'wallet', label: 'Apple Pay' },
 };
-
-/** A photo already in the uploads folder, as if the app had uploaded it. Returns its path. */
-function upload(deps: Deps) {
-  const name = `${randomUUID()}.jpg`;
-  writeFileSync(path.join(deps.uploadsDir, name), 'photo');
-  return `/uploads/${name}`;
-}
 
 const exists = (deps: Deps, photo: string) =>
   existsSync(path.join(deps.uploadsDir, path.basename(photo)));
@@ -92,9 +85,9 @@ test('a new spot code moves the delivery and the café hears it', async () => {
 
 test('a new spot photo keeps the selfie and deletes the old spot photo', async () => {
   const { app, deps, customer } = await setup();
-  const selfie = upload(deps);
-  const oldSpot = upload(deps);
-  const newSpot = upload(deps);
+  const selfie = await uploadPhoto(app, customer);
+  const oldSpot = await uploadPhoto(app, customer);
+  const newSpot = await uploadPhoto(app, customer);
   const orderId = await paid(app, customer, {
     ...SPOT_ORDER,
     delivery: { kind: 'photos', selfie, spot: oldSpot },
@@ -153,13 +146,13 @@ test('a delivered order is 409', async () => {
 });
 
 test('a photo for a spot-code order is 422 needs_selfie', async () => {
-  const { app, deps, customer } = await setup();
+  const { app, customer } = await setup();
   const orderId = await paid(app, customer, SPOT_ORDER);
   const response = await send(
     app,
     'POST',
     `/orders/${orderId}/spot`,
-    { coordinates: NEARBY, delivery: { kind: 'photo', spot: upload(deps) } },
+    { coordinates: NEARBY, delivery: { kind: 'photo', spot: await uploadPhoto(app, customer) } },
     customer,
   );
   assert.equal(response.status, 422);

@@ -17,6 +17,7 @@ import {
   type NewOrderInput,
   startDelivery,
 } from '../src/domain/orders.ts';
+import { recordUpload } from '../src/domain/photos.ts';
 import { HttpError } from '../src/errors.ts';
 import { placeCafesAround } from '../src/routes/cafes.ts';
 import { createTestApp } from './helpers.ts';
@@ -189,7 +190,10 @@ test('abandonUnpaid releases pending orders older than 30 minutes', async () => 
 test('delivered order deletes its photos', async () => {
   const { deps, userId } = setup();
   const names = [`${randomUUID()}.jpg`, `${randomUUID()}.jpg`];
-  for (const name of names) writeFileSync(path.join(deps.uploadsDir, name), 'photo');
+  for (const name of names) {
+    writeFileSync(path.join(deps.uploadsDir, name), 'photo');
+    recordUpload(deps, userId, `/uploads/${name}`);
+  }
 
   const order = await paidOrder(deps, userId, {
     delivery: { kind: 'photos', selfie: `/uploads/${names[0]}`, spot: `/uploads/${names[1]}` },

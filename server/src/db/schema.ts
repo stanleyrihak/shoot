@@ -126,6 +126,17 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_by_user ON orders(user_id, created_at);
 CREATE INDEX IF NOT EXISTS orders_by_cafe ON orders(cafe_id, status);
 
+-- Customers' photos (domain/photos.ts): who uploaded each one, and which order uses it. An
+-- order may only use its customer's own photos. Photos no order uses are deleted after 30 min.
+CREATE TABLE IF NOT EXISTS uploads (
+  path        TEXT PRIMARY KEY,  -- "/uploads/<uuid>.jpg"
+  user_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  -- Set when an order takes the photo. No foreign key: createOrder takes the photos just
+  -- before the order row exists.
+  order_id    TEXT,
+  created_at  TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key    TEXT PRIMARY KEY,
   value  TEXT NOT NULL
