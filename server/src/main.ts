@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { logger } from 'hono/logger';
 
 import { createApp } from './app.ts';
-import { loadConfig } from './config.ts';
+import { configProblems, loadConfig } from './config.ts';
 import { openDb } from './db/open.ts';
 import type { Deps } from './deps.ts';
 import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
@@ -17,6 +17,14 @@ import { createHub } from './realtime/hub.ts';
 import { createTracker } from './realtime/tracker.ts';
 
 const config = loadConfig(process.env);
+// Refuse to start rather than run wrongly, for example production with fake payments.
+const problems = configProblems(config);
+if (problems.length > 0) {
+  console.error('The server can’t start:');
+  for (const problem of problems) console.error(`  - ${problem}`);
+  process.exit(1);
+}
+
 const uploadsDir = path.join(config.dataDir, 'uploads');
 mkdirSync(uploadsDir, { recursive: true });
 
@@ -57,7 +65,9 @@ function lanAddresses() {
 
 // 0.0.0.0: listen on every network, not only this computer, so your phone can connect.
 const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0' }, () => {
-  console.log(`Shoot server on http://localhost:${config.port}`);
+  console.log(
+    `Shoot server on http://localhost:${config.port}${config.production ? ' (production)' : ''}`,
+  );
   for (const address of lanAddresses()) {
     console.log(`  from your phone: http://${address}:${config.port}`);
   }

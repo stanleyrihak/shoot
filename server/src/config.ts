@@ -27,10 +27,15 @@ export function loadConfig(env: Record<string, string | undefined>) {
     dataDir: path.resolve(env.DATA_DIR ?? path.join(SERVER_ROOT, 'data')),
     publicDir: path.join(SERVER_ROOT, 'public'),
     /**
-     * Development: the SMS code is always this, and it's printed in the terminal instead of
-     * being texted. An empty value gives random codes, also printed.
+     * NODE_ENV=production: a real server. No test sellers, no fixed SMS code, no /dev routes,
+     * and it won't start with fake payments (see configProblems).
      */
-    fixedSmsCode: env.SMS_CODE ?? '123456',
+    production,
+    /**
+     * Development: every number gets this SMS code, and nothing is texted. An empty value gives
+     * random codes, printed in the terminal. Production always uses random codes.
+     */
+    fixedSmsCode: production ? '' : (env.SMS_CODE ?? '123456'),
     /**
      * Without a key the server uses fake payments. Every payment the app makes goes through;
      * only `methodId: 'card-0002'`, which tests and curl can send, declines.
@@ -58,4 +63,19 @@ export function loadConfig(env: Record<string, string | undefined>) {
      */
     tunnelUrl: withHttps(env.TUNNEL_URL),
   };
+}
+
+/**
+ * Why the server can't start with this configuration, or an empty list. In production every
+ * order must be paid for: with fake payments it would go through without anyone paying.
+ */
+export function configProblems(config: Config): string[] {
+  const problems: string[] = [];
+  if (config.production && !config.stripeSecretKey) {
+    problems.push('STRIPE_SECRET_KEY is missing. Production doesn’t run with fake payments.');
+  }
+  if (config.production && !config.stripePublishableKey) {
+    problems.push('STRIPE_PUBLISHABLE_KEY is missing. The app needs it for the payment sheet.');
+  }
+  return problems;
 }

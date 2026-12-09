@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { loadConfig } from '../src/config.ts';
+import { configProblems, loadConfig } from '../src/config.ts';
 import { createTestApp, HERE, send } from './helpers.ts';
 
 test('config says fake without a Stripe key', async () => {
@@ -35,6 +35,29 @@ test('the /dev routes exist only with DEV_ROUTES=1, and never in production', as
   assert.equal(await anchor({}), 404);
   assert.equal(await anchor({ DEV_ROUTES: '1' }), 204);
   assert.equal(await anchor({ DEV_ROUTES: '1', NODE_ENV: 'production' }), 404);
+});
+
+test('production won’t start with fake payments', () => {
+  assert.deepEqual(configProblems(loadConfig({})), []);
+  const problems = configProblems(loadConfig({ NODE_ENV: 'production' }));
+  assert.equal(problems.length, 2);
+  assert.match(problems[0] ?? '', /STRIPE_SECRET_KEY/);
+  const withKeys = loadConfig({
+    NODE_ENV: 'production',
+    STRIPE_SECRET_KEY: 'sk_test_x',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_y',
+  });
+  assert.deepEqual(configProblems(withKeys), []);
+});
+
+test('production ignores the fixed SMS code and has no test sellers', () => {
+  const config = loadConfig({
+    NODE_ENV: 'production',
+    SMS_CODE: '123456',
+    SEED_SELLER_PASSWORD: 'a long password',
+  });
+  assert.equal(config.fixedSmsCode, '');
+  assert.equal(config.seedSellerPassword, undefined);
 });
 
 test('the tunnel address gets https:// when it has none, and no trailing slash', () => {
