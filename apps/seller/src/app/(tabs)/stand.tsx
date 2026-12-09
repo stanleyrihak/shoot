@@ -4,12 +4,13 @@ import { router } from 'expo-router';
 import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CafePhotos } from '@/components/cafe-photos';
 import { useUpdateCafe } from '@/data/use-update-cafe';
 import { useSession } from '@/providers/session-provider';
 
 const GUTTER = 24;
 
-/** The café: pause orders, move the stand, who's signed in. */
+/** The café: its details, hours and photos, pause orders, move the stand, who's signed in. */
 export default function StandScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -56,6 +57,8 @@ export default function StandScreen() {
             {'Opening hours'}
           </Button>
         </View>
+
+        {cafe && <CafePhotos cafe={cafe} />}
 
         <View
           style={{
