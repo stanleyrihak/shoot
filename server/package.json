@@ -12,13 +12,16 @@
     "start": "node --env-file-if-exists=.env.local src/main.ts",
     "reset": "node --env-file-if-exists=.env.local scripts/reset.ts",
     "types:check": "tsc --noEmit -p .",
-    "check": "npm run types:check && npm test",
+    "format:check": "prettier --check src test scripts",
+    "format:fix": "prettier --write src test scripts",
+    "check": "npm run types:check && npm run format:check && npm test",
     "test": "node --test \"test/**/*.test.ts\"",
     "create-seller": "node --env-file-if-exists=.env.local scripts/create-seller.ts",
     "tunnel": "node --env-file-if-exists=.env.local scripts/tunnel.ts"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
+    "prettier": "^3.9.9",
     "typescript": "~6.0.3"
   },
   "dependencies": {

@@ -61,12 +61,16 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
     console.log(`  from your phone: http://${address}:${config.port}`);
   }
   console.log(`  SMS code: ${config.fixedSmsCode || 'random, printed when sent'}`);
-  console.log(`  payments: ${config.stripeSecretKey ? 'Stripe' : 'fake (every payment goes through)'}`);
+  console.log(
+    `  payments: ${config.stripeSecretKey ? 'Stripe' : 'fake (every payment goes through)'}`,
+  );
   if (config.stripeSecretKey && !config.stripePublishableKey) {
     console.log('  ! STRIPE_PUBLISHABLE_KEY is missing: the app can’t show the payment sheet.');
   }
   if (config.devRoutes) {
-    console.log(`  seller sign-in: seller@shoot.com / ${SEED_SELLER_PASSWORD} (also seller2@, seller3@)`);
+    console.log(
+      `  seller sign-in: seller@shoot.com / ${SEED_SELLER_PASSWORD} (also seller2@, seller3@)`,
+    );
   }
 });
 app.injectWebSocket(server);
