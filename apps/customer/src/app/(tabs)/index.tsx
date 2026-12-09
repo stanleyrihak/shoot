@@ -173,13 +173,16 @@ function CafeGroup({ title, cafes }: { title: string; cafes: NearbyCafe[] }) {
   if (cafes.length === 0) {
     return null;
   }
+  // Cafés still setting up last, so the ones you can order from come first. The sort keeps
+  // the order within each part (closest first).
+  const sorted = [...cafes].sort((a, b) => Number(!a.takesPayments) - Number(!b.takesPayments));
 
   return (
     <View style={{ gap: 12 }}>
       <ThemedText type="label" color="ink2" accessibilityRole="header">
         {title}
       </ThemedText>
-      {cafes.map((cafe) => (
+      {sorted.map((cafe) => (
         <CafeCard
           key={cafe.id}
           cafe={cafe}

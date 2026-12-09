@@ -8,7 +8,8 @@ import { useOrderAgain } from '@/data/use-order-again';
 import { formatPrice } from '@/utils/format';
 
 /**
- * "Order again" on Home (1.6): your latest finished order from a café that can deliver to you now.
+ * "Order again" on Home (1.6): your latest finished order from a café that can deliver to you now
+ * and takes payments.
  * Renders nothing when there is none, so Home looks the same as before your first order.
  */
 export function OrderAgain({ cafes }: { cafes: NearbyCafe[] }) {
@@ -18,7 +19,7 @@ export function OrderAgain({ cafes }: { cafes: NearbyCafe[] }) {
 
   const order = orderToRepeat(
     orders.data ?? [],
-    cafes.filter((cafe) => cafe.inRange).map((cafe) => cafe.id),
+    cafes.filter((cafe) => cafe.inRange && cafe.takesPayments).map((cafe) => cafe.id),
   );
   if (!order) {
     return null;

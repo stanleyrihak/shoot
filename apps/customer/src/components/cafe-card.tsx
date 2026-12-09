@@ -11,19 +11,29 @@ type Props = {
   onPress: () => void;
 };
 
-/** Café card from the design (`.cafe`, and `.cafe.out` when out of range). */
+/**
+ * Café card from the design (`.cafe`, and `.cafe.out` when out of range). A café still setting
+ * up its payments looks like `.cafe.out`, says "Setting up" and doesn't open: there's nothing
+ * to order yet.
+ */
 export function CafeCard({ cafe, onPress }: Props) {
   const theme = useTheme();
   const distance = `${formatDistance(cafe.distanceM)} away`;
+  const settingUp = !cafe.takesPayments;
+  const muted = settingUp || !cafe.inRange;
 
   return (
     <Pressable
       onPress={onPress}
+      disabled={settingUp}
       accessibilityRole="button"
+      accessibilityState={{ disabled: settingUp }}
       accessibilityLabel={
-        cafe.inRange
-          ? `${cafe.name}, ${distance}, ready in about ${cafe.readyInMin} minutes`
-          : `${cafe.name}, ${distance}, out of range, browse only`
+        settingUp
+          ? `${cafe.name}, ${distance}, setting up, not taking orders yet`
+          : cafe.inRange
+            ? `${cafe.name}, ${distance}, ready in about ${cafe.readyInMin} minutes`
+            : `${cafe.name}, ${distance}, out of range, browse only`
       }
       style={({ pressed }) => [
         {
@@ -35,9 +45,9 @@ export function CafeCard({ cafe, onPress }: Props) {
           borderRadius: Radius.card,
           borderWidth: 1.5,
         },
-        cafe.inRange
-          ? { backgroundColor: theme.surface, borderColor: 'transparent', boxShadow: Shadow.card }
-          : { borderColor: theme.lineStrong },
+        muted
+          ? { borderColor: theme.lineStrong }
+          : { backgroundColor: theme.surface, borderColor: 'transparent', boxShadow: Shadow.card },
         pressed && { transform: [{ scale: 0.985 }] },
       ]}
     >
@@ -47,7 +57,7 @@ export function CafeCard({ cafe, onPress }: Props) {
           height: 84,
           borderRadius: Radius.thumb,
           overflow: 'hidden',
-          backgroundColor: cafe.inRange ? theme.surface2 : theme.surfaceMuted,
+          backgroundColor: muted ? theme.surfaceMuted : theme.surface2,
         }}
       >
         <Image source={cafe.image} contentFit="cover" style={{ flex: 1 }} />
@@ -57,11 +67,10 @@ export function CafeCard({ cafe, onPress }: Props) {
         <ThemedText weight="bold" style={{ lineHeight: 21 }}>
           {cafe.name}
         </ThemedText>
-        <MetaLine
-          strong={distance}
-          rest={cafe.inRange ? `Open until ${cafe.openUntil}` : undefined}
-        />
-        {cafe.inRange ? (
+        <MetaLine strong={distance} rest={muted ? undefined : `Open until ${cafe.openUntil}`} />
+        {settingUp ? (
+          <MetaLine strong="Setting up" rest="Not taking orders yet" />
+        ) : cafe.inRange ? (
           <MetaLine
             strong={`Ready in ~${cafe.readyInMin} min`}
             rest={`Delivery ${formatPrice(cafe.deliveryFeeCents)}`}
