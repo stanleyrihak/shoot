@@ -17,7 +17,8 @@ export function setUpNotifications() {
     void Notifications.setNotificationChannelAsync(ORDERS_CHANNEL, {
       name: 'New orders',
       importance: AndroidImportance.MAX,
-      sound: 'default',
+      // No `sound`: a channel then rings with the phone's default sound. 'default' here
+      // would mean a sound file named "default" bundled in the app, which doesn't exist.
       vibrationPattern: [0, 400, 200, 400],
     });
   }
