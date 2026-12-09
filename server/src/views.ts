@@ -16,6 +16,8 @@ export type CafeRow = {
   delivery_fee_cents: number;
   categories: string;
   phone: string;
+  /** 'draft' or 'live' (schema.ts, ADDED_COLUMNS). */
+  status: string;
 };
 
 export type MenuItemRow = {
@@ -77,6 +79,7 @@ export function toCafe(row: CafeRow, origin: string) {
     deliveryFeeCents: row.delivery_fee_cents,
     categories: JSON.parse(row.categories) as string[],
     phone: row.phone,
+    status: row.status,
   };
 }
 

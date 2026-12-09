@@ -5,7 +5,7 @@ import { ACCEPT_WINDOW_MS, canMove, type DeclineReason } from '@shoot/shared';
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { type Coordinates, distanceInMetres } from '../geo.ts';
-import { getCafeRow } from '../routes/cafes.ts';
+import { getCafeRow, getLiveCafeRow } from '../routes/cafes.ts';
 import type { MenuItemRow, OrderRow } from '../views.ts';
 import type { OrderEvent } from './events.ts';
 import { claimPhotos, deletePhoto, deletePhotos, unclaimPhoto } from './photos.ts';
@@ -162,7 +162,8 @@ export async function createOrder(
   input: NewOrderInput,
 ): Promise<{ order: OrderRow; clientSecret: string | null }> {
   const { db } = deps;
-  const cafe = getCafeRow(db, input.cafeId);
+  // Only a live café takes orders; one still setting up is 404 like an unknown one.
+  const cafe = getLiveCafeRow(db, input.cafeId);
 
   if (cafe.is_open !== 1) {
     throw new HttpError(409, 'cafe_closed', `${cafe.name} isn’t open right now.`);

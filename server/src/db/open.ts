@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { hashPasswordSync, verifyPasswordSync } from '../auth/passwords.ts';
-import { SCHEMA } from './schema.ts';
+import { ADDED_COLUMNS, SCHEMA } from './schema.ts';
 import { SEED_CAFES, SEED_MENU, SEED_SPOTS } from './seed.ts';
 
 // Hashing takes a moment on purpose, and tests open a fresh database each time. So the test
@@ -32,9 +32,19 @@ export function openDb(file: string, { seedSellerPassword }: OpenOptions = {}): 
   }
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
+  addMissingColumns(db, ADDED_COLUMNS);
   seed(db);
   if (seedSellerPassword) ensureSeedSellers(db, seedSellerPassword);
   return db;
+}
+
+/** Adds each column its table doesn't have yet, with its default for the existing rows. */
+export function addMissingColumns(db: DatabaseSync, columns: typeof ADDED_COLUMNS) {
+  for (const { table, column, definition } of columns) {
+    const existing = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (existing.some((row) => row.name === column)) continue;
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 }
 
 /**

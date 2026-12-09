@@ -35,6 +35,18 @@ export function getCafeRow(db: DatabaseSync, id: string): CafeRow {
   return row;
 }
 
+/**
+ * A café as customers may see it: live. A café that is still setting up (draft) answers
+ * 404 like an unknown one, so nobody can browse or order from it before it's ready.
+ */
+export function getLiveCafeRow(db: DatabaseSync, id: string): CafeRow {
+  const row = getCafeRow(db, id);
+  if (row.status !== 'live') {
+    throw new HttpError(404, 'cafe_not_found', 'There is no café with this id.');
+  }
+  return row;
+}
+
 /** Cafés, menus and spot codes. Public: browsing doesn't need an account. */
 export function cafeRoutes(deps: Deps) {
   const { db } = deps;
@@ -57,16 +69,19 @@ export function cafeRoutes(deps: Deps) {
     const unplaced = db.prepare('SELECT 1 FROM cafes WHERE latitude IS NULL LIMIT 1').get();
     if (unplaced) placeCafesAround(db, { latitude, longitude });
 
-    // A real server would only return cafés within a few kilometres (a geo index does that).
-    const rows = db.prepare('SELECT * FROM cafes ORDER BY name').all() as CafeRow[];
+    // Live cafés with a selling point only. A real server would also only return cafés within
+    // a few kilometres (a geo index does that).
+    const rows = db
+      .prepare("SELECT * FROM cafes WHERE status = 'live' AND latitude IS NOT NULL ORDER BY name")
+      .all() as CafeRow[];
     return c.json(rows.map((row) => toCafe(row, originOf(c))));
   });
 
-  app.get('/cafes/:id', (c) => c.json(toCafe(getCafeRow(db, c.req.param('id')), originOf(c))));
+  app.get('/cafes/:id', (c) => c.json(toCafe(getLiveCafeRow(db, c.req.param('id')), originOf(c))));
 
   app.get('/cafes/:id/menu', (c) => {
     const id = c.req.param('id');
-    getCafeRow(db, id);
+    getLiveCafeRow(db, id);
     const rows = db
       .prepare('SELECT * FROM menu_items WHERE cafe_id = ? ORDER BY position')
       .all(id) as MenuItemRow[];
@@ -80,7 +95,9 @@ export function cafeRoutes(deps: Deps) {
     const placeholders = ids.map(() => '?').join(', ');
     const rows = db
       .prepare(
-        `SELECT * FROM menu_items WHERE cafe_id IN (${placeholders}) ORDER BY cafe_id, position`,
+        `SELECT menu_items.* FROM menu_items JOIN cafes ON cafes.id = menu_items.cafe_id
+         WHERE cafe_id IN (${placeholders}) AND cafes.status = 'live'
+         ORDER BY cafe_id, position`,
       )
       .all(...ids) as MenuItemRow[];
     return c.json(rows.map((row) => toMenuItem(row, originOf(c))));

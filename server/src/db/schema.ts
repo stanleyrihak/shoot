@@ -142,3 +142,14 @@ CREATE TABLE IF NOT EXISTS settings (
   value  TEXT NOT NULL
 );
 `;
+
+/**
+ * Columns added to a table after it first existed. `CREATE TABLE IF NOT EXISTS` leaves an
+ * existing table as it is, so db/open.ts adds each of these to a database that doesn't have
+ * it yet: no reset needed. A new column of an existing table goes here, not in SCHEMA.
+ */
+export const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
+  // draft: signed up, not shown to customers. live: shown and taking orders. The test cafés
+  // and every café from before this column are live; a café that signs up starts as draft.
+  { table: 'cafes', column: 'status', definition: "TEXT NOT NULL DEFAULT 'live'" },
+];
