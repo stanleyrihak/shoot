@@ -15,30 +15,48 @@ import type { Payments } from './types.ts';
 export function createStripePayments(secretKey: string): Payments {
   const stripe = new Stripe(secretKey);
 
+  /** A request on a café's own account ("Stripe-Account" header), or on Shoot's. */
+  const on = (accountId: string | null | undefined) =>
+    accountId ? { stripeAccount: accountId } : undefined;
+
   return {
-    async reserve(amountCents) {
-      const intent = await stripe.paymentIntents.create({
-        amount: amountCents,
-        currency: 'eur',
-        capture_method: 'manual',
-        // Which methods the sheet offers is set in Stripe's dashboard (Settings → Payment
-        // methods); the API no longer takes a list here. For Shoot: cards only (Google Pay on
-        // Android is a card too). Pay-later and app-redirect methods (Klarna, Satispay) behave
-        // differently with a reservation the café takes later.
-        automatic_payment_methods: { enabled: true },
-      });
+    async reserve(amountCents, _methodId, onAccount) {
+      const intent = onAccount
+        ? await stripe.paymentIntents.create(
+            {
+              amount: amountCents,
+              currency: 'eur',
+              capture_method: 'manual',
+              application_fee_amount: onAccount.feeCents,
+              // The café runs its own Stripe account and could switch on pay-later methods
+              // (Klarna) there, which don't fit a reservation the café takes minutes later.
+              // So cards only here, Apple Pay and Google Pay included: they pay with a card.
+              allowed_payment_method_types: ['card'],
+            },
+            on(onAccount.accountId),
+          )
+        : await stripe.paymentIntents.create({
+            amount: amountCents,
+            currency: 'eur',
+            capture_method: 'manual',
+            // Which methods the sheet offers is set in Stripe's dashboard (Settings → Payment
+            // methods). For Shoot: cards only (Google Pay on Android is a card too). Pay-later
+            // and app-redirect methods (Klarna, Satispay) behave differently with a reservation
+            // the café takes later.
+            automatic_payment_methods: { enabled: true },
+          });
       return { paymentId: intent.id, clientSecret: intent.client_secret };
     },
-    async isReserved(paymentId) {
-      const intent = await stripe.paymentIntents.retrieve(paymentId);
+    async isReserved(paymentId, accountId) {
+      const intent = await stripe.paymentIntents.retrieve(paymentId, {}, on(accountId));
       // "requires_capture" means the customer paid and the money is held for us.
       return intent.status === 'requires_capture';
     },
-    async capture(paymentId) {
-      await stripe.paymentIntents.capture(paymentId);
+    async capture(paymentId, accountId) {
+      await stripe.paymentIntents.capture(paymentId, {}, on(accountId));
     },
-    async release(paymentId) {
-      await stripe.paymentIntents.cancel(paymentId);
+    async release(paymentId, accountId) {
+      await stripe.paymentIntents.cancel(paymentId, {}, on(accountId));
     },
 
     // Café accounts, with Stripe's Accounts v2 API. As set up in the Stripe dashboard: the café

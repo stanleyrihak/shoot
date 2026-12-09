@@ -12,29 +12,52 @@ import type { Payments } from './types.ts';
  */
 export function createFakePayments() {
   const methods = new Map<string, string>();
+  /** Every payment started: how much, on which account (null: Shoot's), Shoot's fee. */
+  const reservations = new Map<
+    string,
+    { amountCents: number; accountId: string | null; feeCents: number }
+  >();
   const captures: string[] = [];
   const releases: string[] = [];
   /** Each café account, and whether it can take payments. */
   const accounts = new Map<string, boolean>();
   let failCapture = false;
 
+  /** Like Stripe: a payment on a café's account is only found on that account. */
+  function find(paymentId: string, accountId: string | null) {
+    const reservation = reservations.get(paymentId);
+    if (!reservation || reservation.accountId !== accountId) {
+      throw new Error(`No such payment ${paymentId} on ${accountId ?? 'Shoot’s account'}.`);
+    }
+    return reservation;
+  }
+
   const payments: Payments = {
-    async reserve(_amountCents, methodId) {
+    async reserve(amountCents, methodId, onAccount) {
       const paymentId = `fake_${randomUUID()}`;
       methods.set(paymentId, methodId);
+      reservations.set(paymentId, {
+        amountCents,
+        accountId: onAccount?.accountId ?? null,
+        feeCents: onAccount?.feeCents ?? 0,
+      });
       return { paymentId, clientSecret: null };
     },
-    async isReserved(paymentId) {
-      return methods.has(paymentId) && methods.get(paymentId) !== 'card-0002';
+    async isReserved(paymentId, accountId) {
+      if (!reservations.has(paymentId)) return false;
+      find(paymentId, accountId);
+      return methods.get(paymentId) !== 'card-0002';
     },
-    async capture(paymentId) {
+    async capture(paymentId, accountId) {
+      find(paymentId, accountId);
       if (failCapture) {
         failCapture = false;
         throw new Error('The card reservation could not be captured.');
       }
       captures.push(paymentId);
     },
-    async release(paymentId) {
+    async release(paymentId, accountId) {
+      find(paymentId, accountId);
       releases.push(paymentId);
     },
     async createAccount() {
@@ -53,6 +76,7 @@ export function createFakePayments() {
 
   return {
     ...payments,
+    reservations,
     captures,
     releases,
     accounts,

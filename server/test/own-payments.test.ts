@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { serviceFeeCents } from '@shoot/shared';
+
+import { createTestApp, HERE, send, signInCustomer, signInSeller } from './helpers.ts';
+
+// Casablanca sets up its own Stripe account (fake payments: ready at once). A cappuccino is
+// €4.20 and the delivery €0.50: €4.70 for the café, and the service fee on top.
+const CAPPUCCINO = {
+  cafeId: 'saaripaahtimo',
+  lines: [{ itemId: 'saari-cappuccino', quantity: 1 }],
+  coordinates: HERE,
+  delivery: { kind: 'spot', spotCode: 'shoot-spot:saari-table-4' },
+  payment: { methodId: 'card-4242', label: 'Test card' },
+};
+
+async function setup() {
+  const t = createTestApp();
+  await send(t.app, 'GET', `/cafes?latitude=${HERE.latitude}&longitude=${HERE.longitude}`);
+  const seller = await signInSeller(t.app);
+  await send(t.app, 'POST', '/seller/payments/onboarding', undefined, seller);
+  const { stripe_account: account } = t.deps.db
+    .prepare("SELECT stripe_account FROM cafes WHERE id = 'saaripaahtimo'")
+    .get() as { stripe_account: string };
+  return { ...t, seller, account, customer: await signInCustomer(t.app) };
+}
+
+type Placed = {
+  order: { id: string; serviceFeeCents: number; totalCents: number };
+  payment: { stripeAccountId: string | null };
+};
+
+test('an order from a café with its own account: service fee on top, paid to the café', async () => {
+  const { app, deps, payments, seller, account, customer } = await setup();
+  const cafe = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
+    hasServiceFee: boolean;
+  };
+  assert.equal(cafe.hasServiceFee, true);
+
+  const created = await send(app, 'POST', '/orders', CAPPUCCINO, customer);
+  assert.equal(created.status, 201);
+  const { order, payment } = (await created.json()) as Placed;
+  assert.equal(order.serviceFeeCents, serviceFeeCents(470));
+  assert.equal(order.totalCents, 470 + serviceFeeCents(470));
+  assert.equal(payment.stripeAccountId, account, 'the app’s payment sheet needs the account');
+
+  const { payment_id: paymentId } = deps.db
+    .prepare('SELECT payment_id FROM orders WHERE id = ?')
+    .get(order.id) as { payment_id: string };
+  assert.deepEqual(payments.reservations.get(paymentId), {
+    amountCents: order.totalCents,
+    accountId: account,
+    feeCents: 10,
+  });
+
+  // Confirm and accept find the payment on the café's account (the fake insists, like Stripe).
+  await send(app, 'POST', `/orders/${order.id}/confirm`, undefined, customer);
+  const accepted = await send(app, 'POST', `/seller/orders/${order.id}/accept`, undefined, seller);
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(payments.captures, [paymentId]);
+});
+
+test('a declined order releases the money on the café’s account', async () => {
+  const { app, payments, seller, customer } = await setup();
+  const { order } = (await (
+    await send(app, 'POST', '/orders', CAPPUCCINO, customer)
+  ).json()) as Placed;
+  await send(app, 'POST', `/orders/${order.id}/confirm`, undefined, customer);
+  const declined = await send(
+    app,
+    'POST',
+    `/seller/orders/${order.id}/decline`,
+    { reason: 'too-busy' },
+    seller,
+  );
+  assert.equal(declined.status, 200);
+  assert.equal(payments.releases.length, 1);
+});
+
+test('the total the app expects must include the service fee', async () => {
+  const { app, customer } = await setup();
+  const withoutFee = await send(
+    app,
+    'POST',
+    '/orders',
+    { ...CAPPUCCINO, expectedTotalCents: 470 },
+    customer,
+  );
+  assert.equal(withoutFee.status, 409);
+  const body = (await withoutFee.json()) as { error: string; totalCents: number };
+  assert.deepEqual([body.error, body.totalCents], ['price_changed', 470 + serviceFeeCents(470)]);
+
+  const right = await send(
+    app,
+    'POST',
+    '/orders',
+    { ...CAPPUCCINO, expectedTotalCents: 470 + serviceFeeCents(470) },
+    customer,
+  );
+  assert.equal(right.status, 201);
+});
+
+test('a test café without its own account: no service fee, paid to Shoot as before', async () => {
+  const { app, customer } = await setup();
+  const order = {
+    ...CAPPUCCINO,
+    cafeId: 'kampuskuppi',
+    lines: [{ itemId: 'kampus-filter', quantity: 1 }],
+    delivery: { kind: 'spot', spotCode: 'shoot-spot:kampus-table-12' },
+  };
+  const created = await send(app, 'POST', '/orders', order, customer);
+  const { order: placed, payment } = (await created.json()) as Placed;
+  assert.equal(placed.serviceFeeCents, 0);
+  assert.equal(placed.totalCents, 250 + 50);
+  assert.equal(payment.stripeAccountId, null);
+});

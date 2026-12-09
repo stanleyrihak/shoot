@@ -7,15 +7,23 @@
  * directly and Stripe pays the café out. The last three functions set that account up.
  */
 export interface Payments {
-  /** Starts a payment. `clientSecret` is what the app's Stripe sheet needs; null when fake. */
+  /**
+   * Starts a payment. `clientSecret` is what the app's Stripe sheet needs; null when fake.
+   * With `onAccount`, the customer pays the café's own Stripe account (a "direct charge"),
+   * and Shoot gets `feeCents` of it (Stripe's "application fee"). Without, the payment goes to
+   * Shoot's account, like the test cafés'.
+   */
   reserve(
     amountCents: number,
     methodId: string,
+    onAccount?: { accountId: string; feeCents: number },
   ): Promise<{ paymentId: string; clientSecret: string | null }>;
+  // A payment on a café's account is only found on that account: `accountId` says which one
+  // (null for Shoot's own).
   /** True once the customer has paid and the money is held. */
-  isReserved(paymentId: string): Promise<boolean>;
-  capture(paymentId: string): Promise<void>;
-  release(paymentId: string): Promise<void>;
+  isReserved(paymentId: string, accountId: string | null): Promise<boolean>;
+  capture(paymentId: string, accountId: string | null): Promise<void>;
+  release(paymentId: string, accountId: string | null): Promise<void>;
 
   /** Creates a café's own Stripe account and returns its id ("acct_…"). */
   createAccount(cafe: { name: string; email: string }): Promise<string>;

@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
 
-import { ACCEPT_WINDOW_MS, canMove, type DeclineReason } from '@shoot/shared';
+import {
+  ACCEPT_WINDOW_MS,
+  canMove,
+  type DeclineReason,
+  serviceFeeCents,
+  SHOOT_FEE_CENTS,
+} from '@shoot/shared';
 
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { type Coordinates, distanceInMetres } from '../geo.ts';
 import { getCafeRow, getLiveCafeRow } from '../routes/cafes.ts';
-import type { MenuItemRow, OrderRow } from '../views.ts';
+import { type MenuItemRow, type OrderRow, ownPaymentAccount } from '../views.ts';
 import type { OrderEvent } from './events.ts';
 import { openState } from './hours.ts';
 import { claimPhotos, deletePhoto, deletePhotos, unclaimPhoto } from './photos.ts';
@@ -133,7 +139,7 @@ async function move(
  */
 async function release(deps: Deps, order: OrderRow) {
   try {
-    await deps.payments.release(order.payment_id);
+    await deps.payments.release(order.payment_id, order.payment_account);
   } catch (error) {
     console.error(`Couldn't release payment for order #${order.number}`, error);
   }
@@ -235,7 +241,12 @@ export async function createOrder(
   }
 
   const subtotalCents = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
-  const totalCents = subtotalCents + cafe.delivery_fee_cents;
+  // A café with its own Stripe account is paid directly. The customer then also pays the
+  // service fee: Stripe's fee and Shoot's, so the café keeps its prices and delivery fee.
+  const paymentAccount = ownPaymentAccount(cafe);
+  const baseCents = subtotalCents + cafe.delivery_fee_cents;
+  const serviceCents = paymentAccount ? serviceFeeCents(baseCents) : 0;
+  const totalCents = baseCents + serviceCents;
   if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== totalCents) {
     throw new HttpError(409, 'price_changed', `Prices at ${cafe.name} changed.`, { totalCents });
   }
@@ -248,7 +259,11 @@ export async function createOrder(
   // Every check passed: now reserve. This charges nothing yet.
   let reservation: { paymentId: string; clientSecret: string | null };
   try {
-    reservation = await deps.payments.reserve(totalCents, input.payment.methodId);
+    reservation = await deps.payments.reserve(
+      totalCents,
+      input.payment.methodId,
+      paymentAccount ? { accountId: paymentAccount, feeCents: SHOOT_FEE_CENTS } : undefined,
+    );
   } catch (error) {
     // No order after all: the photos are free again for the next try.
     for (const photo of photos) unclaimPhoto(deps, id, photo.path);
@@ -266,8 +281,9 @@ export async function createOrder(
   db.prepare(
     `INSERT INTO orders (id, number, user_id, cafe_id, cafe_name, cafe_image, lines, note,
        subtotal_cents, delivery_fee_cents, total_cents, delivery, payment_id, payment_method_id,
-       payment_label, cafe_phone, customer_phone, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending-payment', ?, ?)`,
+       payment_label, cafe_phone, customer_phone, status, created_at, updated_at,
+       payment_account, service_fee_cents)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending-payment', ?, ?, ?, ?)`,
   ).run(
     id,
     last === null ? FIRST_ORDER_NUMBER : last + 1,
@@ -288,6 +304,8 @@ export async function createOrder(
     customer.phone,
     now,
     now,
+    paymentAccount,
+    serviceCents,
   );
 
   const order = getRow(deps, id) as OrderRow;
@@ -301,7 +319,10 @@ export async function createOrder(
  */
 export async function confirmPayment(deps: Deps, userId: string, orderId: string) {
   const order = getUserOrder(deps, userId, orderId);
-  if (order.status === 'pending-payment' && !(await deps.payments.isReserved(order.payment_id))) {
+  if (
+    order.status === 'pending-payment' &&
+    !(await deps.payments.isReserved(order.payment_id, order.payment_account))
+  ) {
     throw new HttpError(402, 'payment_declined', 'The bank declined this payment.');
   }
   // The stand may have moved ("Sell from here") between starting the order and paying. The
@@ -347,7 +368,7 @@ export async function acceptOrder(deps: Deps, cafeId: string, orderId: string) {
   accepting.add(order.id);
   try {
     try {
-      await deps.payments.capture(order.payment_id);
+      await deps.payments.capture(order.payment_id, order.payment_account);
     } catch (error) {
       console.error(`Couldn't capture payment for order #${order.number}`, error);
       throw new HttpError(

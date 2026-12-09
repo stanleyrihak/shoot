@@ -105,7 +105,15 @@ export function orderRoutes(deps: Deps) {
     const user = requireUser(c, deps);
     const input = parseNewOrder(await readJson(c));
     const { order, clientSecret } = await createOrder(deps, user.id, input);
-    return c.json({ order: toOrder(order, originOf(c)), payment: { clientSecret } }, 201);
+    // stripeAccountId: the café's own Stripe account the payment is on, which the app's
+    // payment sheet must use too; null when it's on Shoot's account (the test cafés).
+    return c.json(
+      {
+        order: toOrder(order, originOf(c)),
+        payment: { clientSecret, stripeAccountId: order.payment_account },
+      },
+      201,
+    );
   });
 
   /** 2.8 step two, after the customer paid: the order goes to the café. */

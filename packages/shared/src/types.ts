@@ -27,6 +27,11 @@ export type Cafe = {
   isPaused: boolean;
   /** For the Call button: "+358 40 123 4501". */
   phone: string;
+  /**
+   * Orders add the service fee (serviceFeeCents in price.ts): the café takes its own payments.
+   * False for the test cafés, whose orders are paid to Shoot.
+   */
+  hasServiceFee: boolean;
 };
 
 /** Tabs on the café menu. Not the same as CafeCategory: the menu has Tea, the Home filter doesn't. */
@@ -88,6 +93,8 @@ export type Order = {
   note: string;
   subtotalCents: number;
   deliveryFeeCents: number;
+  /** Stripe's fee and Shoot's, on top; 0 for an order paid to Shoot (the test cafés). */
+  serviceFeeCents: number;
   totalCents: number;
   /** How the courier finds you: a scanned spot, or the two photos plus where you were. */
   delivery: { kind: 'spot'; spotLabel: string } | { kind: 'photos'; selfie: string; spot: string };

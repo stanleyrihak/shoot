@@ -172,4 +172,9 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   // 1 once Stripe lets that account take card payments. Asked again whenever the seller
   // looks at their payments (routes/seller-payments.ts).
   { table: 'cafes', column: 'payments_ready', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  // The Stripe account the order's payment is on: the café's own, or null for Shoot's.
+  { table: 'orders', column: 'payment_account', definition: 'TEXT' },
+  // Stripe's fee plus Shoot's, paid by the customer on top (serviceFeeCents in @shoot/shared).
+  // 0 for orders paid to Shoot's account, like the test cafés' and every order before this.
+  { table: 'orders', column: 'service_fee_cents', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ];

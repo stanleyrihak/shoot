@@ -65,6 +65,9 @@ export type OrderRow = {
   customer_phone: string;
   ended_at: string | null;
   updated_at: string;
+  /** The café's Stripe account the payment is on, or null for Shoot's. */
+  payment_account: string | null;
+  service_fee_cents: number;
 };
 
 /** "/static/x.jpg" becomes "http://192.168.1.20:4000/static/x.jpg", the address the phone used. */
@@ -92,7 +95,19 @@ export function toCafe(row: CafeRow, origin: string, now: number) {
     categories: JSON.parse(row.categories) as string[],
     phone: row.phone,
     status: row.status,
+    // Orders from this café add the service fee (serviceFeeCents in @shoot/shared): the café
+    // takes its own payments. False for the test cafés, which use Shoot's account.
+    hasServiceFee: takesOwnPayments(row),
   };
+}
+
+/** The café's own Stripe account, when it may take payments on it; otherwise null. */
+export function ownPaymentAccount(row: CafeRow): string | null {
+  return row.stripe_account && row.payments_ready === 1 ? row.stripe_account : null;
+}
+
+function takesOwnPayments(row: CafeRow) {
+  return ownPaymentAccount(row) !== null;
 }
 
 export function toMenuItem(row: MenuItemRow, origin: string) {
@@ -149,6 +164,7 @@ export function toOrder(row: OrderRow, origin: string) {
     note: row.note,
     subtotalCents: row.subtotal_cents,
     deliveryFeeCents: row.delivery_fee_cents,
+    serviceFeeCents: row.service_fee_cents,
     totalCents: row.total_cents,
     delivery,
     deliverTo,
