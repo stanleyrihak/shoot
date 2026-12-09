@@ -13,6 +13,7 @@ import { orderRoutes } from './routes/orders.ts';
 import { sellerAuthRoutes } from './routes/seller-auth.ts';
 import { sellerCafeRoutes } from './routes/seller-cafe.ts';
 import { sellerOrderRoutes } from './routes/seller-orders.ts';
+import { sellerPaymentRoutes } from './routes/seller-payments.ts';
 
 /**
  * The whole HTTP API, built from what's passed in. Nothing here opens a database or a port:
@@ -47,6 +48,7 @@ export function createApp(deps: Deps) {
   app.route('/', sellerAuthRoutes(deps));
   app.route('/', sellerOrderRoutes(deps));
   app.route('/', sellerCafeRoutes(deps));
+  app.route('/', sellerPaymentRoutes(deps));
   app.route('/', liveRoutes(deps, upgradeWebSocket));
   if (deps.config.devRoutes) {
     app.route('/', devRoutes(deps));

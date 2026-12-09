@@ -166,4 +166,10 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   { table: 'cafes', column: 'opening_hours', definition: 'TEXT' },
   // Where the opening hours are meant: "18:00" in Helsinki is 16:00 UTC in winter.
   { table: 'cafes', column: 'time_zone', definition: "TEXT NOT NULL DEFAULT 'Europe/Helsinki'" },
+  // The café's own Stripe account ("acct_…"), once its owner started setting up payments.
+  // Null for the test cafés: their payments go to Shoot's account, as before.
+  { table: 'cafes', column: 'stripe_account', definition: 'TEXT' },
+  // 1 once Stripe lets that account take card payments. Asked again whenever the seller
+  // looks at their payments (routes/seller-payments.ts).
+  { table: 'cafes', column: 'payments_ready', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ];

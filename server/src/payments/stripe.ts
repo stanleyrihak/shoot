@@ -40,5 +40,47 @@ export function createStripePayments(secretKey: string): Payments {
     async release(paymentId) {
       await stripe.paymentIntents.cancel(paymentId);
     },
+
+    // Café accounts, with Stripe's Accounts v2 API. As set up in the Stripe dashboard: the café
+    // gets the full Stripe Dashboard and its own login, Stripe bills the café for its card fees
+    // (so Shoot pays no Connect fees), and Stripe carries losses a café can't pay back.
+    async createAccount({ name, email }) {
+      const account = await stripe.v2.core.accounts.create({
+        display_name: name,
+        contact_email: email,
+        dashboard: 'full',
+        identity: { country: CAFE_COUNTRY },
+        configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+        defaults: {
+          currency: 'eur',
+          responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' },
+        },
+      });
+      return account.id;
+    },
+    async onboardingLink(accountId, { returnUrl, refreshUrl }) {
+      const link = await stripe.v2.core.accountLinks.create({
+        account: accountId,
+        use_case: {
+          type: 'account_onboarding',
+          account_onboarding: {
+            // Everything Stripe will need, now: no surprise requests once orders come in.
+            collection_options: { fields: 'eventually_due' },
+            return_url: returnUrl,
+            refresh_url: refreshUrl,
+          },
+        },
+      });
+      return link.url;
+    },
+    async canTakePayments(accountId) {
+      const account = await stripe.v2.core.accounts.retrieve(accountId, {
+        include: ['configuration.merchant'],
+      });
+      return account.configuration?.merchant?.capabilities?.card_payments?.status === 'active';
+    },
   };
 }
+
+/** Where the cafés are, so Stripe's form asks for that country's details: Finland. */
+const CAFE_COUNTRY = 'fi';

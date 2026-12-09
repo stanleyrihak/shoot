@@ -23,6 +23,9 @@ export type CafeRow = {
   /** JSON OpeningHours (domain/hours.ts), or null for a café without hours. */
   opening_hours: string | null;
   time_zone: string;
+  /** The café's own Stripe account, or null (the test cafés use Shoot's). */
+  stripe_account: string | null;
+  payments_ready: number;
 };
 
 export type MenuItemRow = {
