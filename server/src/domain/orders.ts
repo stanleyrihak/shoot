@@ -4,7 +4,7 @@ import {
   ACCEPT_WINDOW_MS,
   canMove,
   type DeclineReason,
-  serviceFeeCents,
+  orderAmounts,
   SHOOT_FEE_CENTS,
 } from '@shoot/shared';
 
@@ -243,10 +243,13 @@ export async function createOrder(
   const subtotalCents = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
   // A café with its own Stripe account is paid directly. The customer then also pays the
   // service fee: Stripe's fee and Shoot's, so the café keeps its prices and delivery fee.
+  // The same rule as the customer app's (orderAmounts in @shoot/shared).
   const paymentAccount = ownPaymentAccount(cafe);
-  const baseCents = subtotalCents + cafe.delivery_fee_cents;
-  const serviceCents = paymentAccount ? serviceFeeCents(baseCents) : 0;
-  const totalCents = baseCents + serviceCents;
+  const { serviceFeeCents: serviceCents, totalCents } = orderAmounts({
+    subtotalCents,
+    deliveryFeeCents: cafe.delivery_fee_cents,
+    hasServiceFee: paymentAccount !== null,
+  });
   if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== totalCents) {
     throw new HttpError(409, 'price_changed', `Prices at ${cafe.name} changed.`, { totalCents });
   }

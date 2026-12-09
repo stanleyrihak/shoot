@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parsePriceInput, serviceFeeCents, SHOOT_FEE_CENTS } from '../src/price.ts';
+import { orderAmounts, parsePriceInput, serviceFeeCents, SHOOT_FEE_CENTS } from '../src/price.ts';
+
+test('an order costs its items and delivery, plus the service fee only when the café has one', () => {
+  assert.deepEqual(
+    orderAmounts({ subtotalCents: 420, deliveryFeeCents: 50, hasServiceFee: true }),
+    {
+      subtotalCents: 420,
+      deliveryFeeCents: 50,
+      serviceFeeCents: serviceFeeCents(470),
+      totalCents: 470 + serviceFeeCents(470),
+    },
+  );
+  assert.equal(
+    orderAmounts({ subtotalCents: 420, deliveryFeeCents: 50, hasServiceFee: false }).totalCents,
+    470,
+  );
+});
 
 test('the service fee covers Stripe and Shoot: €2.00 becomes €2.39', () => {
   assert.equal(serviceFeeCents(200), 39);

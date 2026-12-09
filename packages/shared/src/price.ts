@@ -16,6 +16,26 @@ const STRIPE_FIXED_CENTS = 25;
  * total × (1 − 1.5%) − €0.25 = base + Shoot's fee, so total = (base + fee + €0.25) / 0.985.
  * Whole numbers only: ceil(a / b) is floor((a + b − 1) / b), with no rounding errors.
  */
+/**
+ * What an order costs: its items, the café's delivery fee and, when the café takes its own
+ * payments (`hasServiceFee`), the service fee on top. The server charges `totalCents`; the
+ * customer app shows the lines and sends the same total along as the one it expects.
+ */
+export function orderAmounts(order: {
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  hasServiceFee: boolean;
+}) {
+  const baseCents = order.subtotalCents + order.deliveryFeeCents;
+  const service = order.hasServiceFee ? serviceFeeCents(baseCents) : 0;
+  return {
+    subtotalCents: order.subtotalCents,
+    deliveryFeeCents: order.deliveryFeeCents,
+    serviceFeeCents: service,
+    totalCents: baseCents + service,
+  };
+}
+
 export function serviceFeeCents(baseCents: number): number {
   const numerator = (baseCents + SHOOT_FEE_CENTS + STRIPE_FIXED_CENTS) * 1000;
   const denominator = 1000 - STRIPE_PER_MILLE;
