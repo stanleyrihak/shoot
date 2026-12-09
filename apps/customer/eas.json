@@ -30,6 +30,10 @@
     }
   },
   "submit": {
-    "testflight": {}
+    "testflight": {
+      "ios": {
+        "appName": "SoftwareProjectMasterOulu2026"
+      }
+    }
   }
 }

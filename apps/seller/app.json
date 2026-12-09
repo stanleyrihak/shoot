@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/app-icon.png",
-      "bundleIdentifier": "com.sebav.shoot.seller",
+      "bundleIdentifier": "com.sebav.SoftwareProjectMasterOulu2026.seller",
       "config": {
         "usesNonExemptEncryption": false
       }
