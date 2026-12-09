@@ -5,6 +5,7 @@ import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CafePhotos } from '@/components/cafe-photos';
+import { PaymentsCard } from '@/components/payments-card';
 import { useUpdateCafe } from '@/data/use-update-cafe';
 import { useSession } from '@/providers/session-provider';
 
@@ -59,6 +60,8 @@ export default function StandScreen() {
         </View>
 
         {cafe && <CafePhotos cafe={cafe} />}
+
+        <PaymentsCard />
 
         <View
           style={{
