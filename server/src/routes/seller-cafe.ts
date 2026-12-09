@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { checkPaymentsReady } from '../domain/cafe-payments.ts';
 import { describeSteps, missingToGoLive } from '../domain/go-live.ts';
 import { parseOpeningHours } from '../domain/hours.ts';
 import { HttpError } from '../errors.ts';
@@ -137,13 +138,20 @@ export function sellerCafeRoutes(deps: Deps) {
    * they need (domain/go-live.ts); otherwise 409 not_ready with `missing`, the steps left.
    * A café that is already live answers as it is.
    */
-  app.post('/seller/cafe/publish', (c) => {
+  app.post('/seller/cafe/publish', async (c) => {
     const { cafeId } = requireSeller(c, deps);
-    const missing = missingToGoLive(db, getCafeRow(db, cafeId));
-    if (missing.length > 0) {
-      throw new HttpError(409, 'not_ready', `Add ${describeSteps(missing)} first.`, { missing });
+    const cafe = getCafeRow(db, cafeId);
+    if (cafe.status !== 'live') {
+      // Stripe may have finished (or found a problem) since the seller last looked.
+      await checkPaymentsReady(deps, cafe);
+      const missing = missingToGoLive(db, getCafeRow(db, cafeId));
+      if (missing.length > 0) {
+        throw new HttpError(409, 'not_ready', `Add ${describeSteps(missing)} first.`, {
+          missing,
+        });
+      }
+      db.prepare("UPDATE cafes SET status = 'live' WHERE id = ?").run(cafeId);
     }
-    db.prepare("UPDATE cafes SET status = 'live' WHERE id = ?").run(cafeId);
     return c.json(toCafe(getCafeRow(db, cafeId), originOf(c), deps.now()));
   });
 

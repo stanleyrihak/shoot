@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { createInvite } from '../src/domain/invites.ts';
-import { createTestApp, HERE, send, signInCustomer, uploadPhoto } from './helpers.ts';
+import { createTestApp, HERE, send, signInCustomer, signInSeller, uploadPhoto } from './helpers.ts';
 
 type App = ReturnType<typeof createTestApp>['app'];
 
@@ -50,7 +50,7 @@ async function missing(app: App, owner: string) {
 test('a new café can’t go live empty, and says what it still needs', async () => {
   const { app, deps } = createTestApp();
   const { owner } = await newCafe(app, deps);
-  const all = ['phone', 'location', 'image', 'cover', 'openingHours', 'menu'];
+  const all = ['phone', 'location', 'image', 'cover', 'openingHours', 'menu', 'payments'];
   assert.deepEqual(await missing(app, owner), all);
 
   const response = await send(app, 'POST', '/seller/cafe/publish', undefined, owner);
@@ -58,7 +58,32 @@ test('a new café can’t go live empty, and says what it still needs', async ()
   const body = (await response.json()) as { error: string; message: string; missing: string[] };
   assert.equal(body.error, 'not_ready');
   assert.deepEqual(body.missing, all);
-  assert.match(body.message, /^Add a phone number, .* and a menu item first\.$/);
+  assert.match(
+    body.message,
+    /^Add a phone number, .*, a menu item and payment details \(Set up payments\) first\.$/,
+  );
+});
+
+test('going live asks Stripe again: a café Stripe stopped can’t go live', async () => {
+  const { app, deps, payments } = createTestApp();
+  const { cafeId, owner } = await newCafe(app, deps);
+  await send(app, 'POST', '/seller/payments/onboarding', undefined, owner);
+  assert.ok(!(await missing(app, owner)).includes('payments'));
+
+  const { stripe_account: account } = deps.db
+    .prepare('SELECT stripe_account FROM cafes WHERE id = ?')
+    .get(cafeId) as { stripe_account: string };
+  payments.accounts.set(account, false); // Stripe now wants a document
+  const response = await send(app, 'POST', '/seller/cafe/publish', undefined, owner);
+  assert.ok(((await response.json()) as { missing: string[] }).missing.includes('payments'));
+});
+
+test('a café that is already live answers as it is', async () => {
+  const { app } = createTestApp();
+  const seller = await signInSeller(app);
+  const response = await send(app, 'POST', '/seller/cafe/publish', undefined, seller);
+  assert.equal(response.status, 200);
+  assert.equal(((await response.json()) as { status: string }).status, 'live');
 });
 
 test('a new café goes live once it has everything, and customers can order', async () => {
@@ -73,7 +98,7 @@ test('a new café goes live once it has everything, and customers can order', as
     owner,
   );
   await sendPhoto(app, '/seller/cafe/photos/image', owner);
-  assert.deepEqual(await missing(app, owner), ['cover', 'menu']);
+  assert.deepEqual(await missing(app, owner), ['cover', 'menu', 'payments']);
   await sendPhoto(app, '/seller/cafe/photos/cover', owner);
   const created = await send(
     app,
@@ -83,6 +108,8 @@ test('a new café goes live once it has everything, and customers can order', as
     owner,
   );
   const { id: itemId } = (await created.json()) as { id: string };
+  assert.deepEqual(await missing(app, owner), ['payments']);
+  await send(app, 'POST', '/seller/payments/onboarding', undefined, owner);
   assert.deepEqual(await missing(app, owner), []);
 
   const published = await send(app, 'POST', '/seller/cafe/publish', undefined, owner);

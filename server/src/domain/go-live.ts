@@ -13,6 +13,7 @@ export const GO_LIVE_STEPS = {
   cover: 'a cover photo',
   openingHours: 'opening hours',
   menu: 'a menu item',
+  payments: 'payment details (Set up payments)',
 } as const;
 
 export type GoLiveStep = keyof typeof GO_LIVE_STEPS;
@@ -27,6 +28,8 @@ export function missingToGoLive(db: DatabaseSync, cafe: CafeRow): GoLiveStep[] {
     cover: cafe.cover_image !== '',
     openingHours: cafe.opening_hours !== null,
     menu: hasMenu !== undefined,
+    // As Stripe last said (domain/cafe-payments.ts); publishing asks Stripe again first.
+    payments: cafe.payments_ready === 1,
   };
   return (Object.keys(GO_LIVE_STEPS) as GoLiveStep[]).filter((step) => !done[step]);
 }

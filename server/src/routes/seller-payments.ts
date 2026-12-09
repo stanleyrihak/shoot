@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { checkPaymentsReady } from '../domain/cafe-payments.ts';
 import { originOf } from '../request.ts';
 import type { CafeRow } from '../views.ts';
 import { getCafeRow } from './cafes.ts';
@@ -36,13 +37,7 @@ export function sellerPaymentRoutes(deps: Deps) {
   const { db } = deps;
   const app = new Hono();
 
-  /** Asks Stripe whether the café can take payments, and remembers the answer. */
-  async function checkReady(cafe: CafeRow): Promise<boolean> {
-    if (!cafe.stripe_account) return false;
-    const ready = await deps.payments.canTakePayments(cafe.stripe_account);
-    db.prepare('UPDATE cafes SET payments_ready = ? WHERE id = ?').run(ready ? 1 : 0, cafe.id);
-    return ready;
-  }
+  const checkReady = (cafe: CafeRow) => checkPaymentsReady(deps, cafe);
 
   /** not_started: no Stripe account yet. pending: Stripe still needs details. ready. */
   function status(cafe: CafeRow, ready: boolean) {
