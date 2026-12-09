@@ -1,20 +1,22 @@
-import type { Cafe, Coordinates } from '@shoot/shared';
+import type { Cafe } from '@shoot/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { type Seller, updateCafe } from '@/data/api';
+import { type CafeChanges, type Seller, updateCafe } from '@/data/api';
 
 /**
- * "Pause orders" and "Sell from here". The café the server saved goes into the signed-in
- * seller's details, so the Stand tab and the order maps show it at once.
+ * Changes the café: its details, opening hours, "Pause orders" and "Sell from here". The café
+ * the server saved goes into the signed-in seller's details, so every screen shows it at once.
+ * Then those details load again: a draft café's checklist (missingToGoLive) may be shorter now.
  */
 export function useUpdateCafe() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (changes: { isPaused?: boolean; coordinates?: Coordinates }) => updateCafe(changes),
+    mutationFn: (changes: CafeChanges) => updateCafe(changes),
     onSuccess: (cafe: Cafe) => {
       queryClient.setQueryData<Seller>(['seller-me'], (seller) =>
         seller ? { ...seller, cafe } : seller,
       );
+      void queryClient.invalidateQueries({ queryKey: ['seller-me'] });
     },
   });
 }

@@ -1,21 +1,16 @@
-import { Button, PageHeader, ThemedText, ThemedView } from '@shoot/ui';
+import { Button, ThemedText } from '@shoot/ui';
 import { useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BackButton } from '@/components/back-button';
+import { FormPage } from '@/components/form-page';
 import { LabeledField } from '@/components/labeled-field';
 import type { SignUpInput } from '@/data/api';
 import { useSession } from '@/providers/session-provider';
-
-const GUTTER = 24;
 
 /**
  * A new café signs up with the invite code Shoot sent it. That creates the café, not yet shown
  * to customers, and signs its owner in: the Stand tab then shows what's left before going live.
  */
 export default function SignUpScreen() {
-  const insets = useSafeAreaInsets();
   const { signUp } = useSession();
   const [form, setForm] = useState<SignUpInput>({
     code: '',
@@ -65,69 +60,55 @@ export default function SignUpScreen() {
   }
 
   return (
-    <ThemedView style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingTop: insets.top + 8,
-            paddingHorizontal: GUTTER,
-            paddingBottom: 24,
-            gap: 16,
-          }}
-        >
-          <BackButton label="Back to sign-in" disabled={busy} />
-          <PageHeader
-            title="Sign up your café"
-            lede="Use the invite code from Shoot. Customers see your café once you’ve set it up and gone live."
-          />
-          <LabeledField
-            label="Invite code"
-            placeholder="ABCD-EFGH"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            {...field('code')}
-          />
-          <LabeledField label="Café name" autoCapitalize="words" {...field('cafeName')} />
-          <LabeledField
-            label="Your name"
-            autoCapitalize="words"
-            autoComplete="name"
-            textContentType="name"
-            {...field('name')}
-          />
-          <LabeledField
-            label="Email"
-            placeholder="cafe@example.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            textContentType="username"
-            {...field('email')}
-          />
-          <LabeledField
-            label="Password"
-            hint="At least 8 characters. You sign in with this email and password."
-            secureTextEntry
-            autoComplete="new-password"
-            textContentType="newPassword"
-            onSubmitEditing={submit}
-            {...field('password')}
-          />
-          {error && (
-            <ThemedText type="subhead" color="error" accessibilityRole="alert">
-              {error}
-            </ThemedText>
-          )}
-        </ScrollView>
-        <View
-          style={{ paddingHorizontal: GUTTER, paddingTop: 12, paddingBottom: insets.bottom + 16 }}
-        >
-          <Button onPress={submit} disabled={!canSubmit} loading={busy}>
-            {'Sign up'}
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
-    </ThemedView>
+    <FormPage
+      title="Sign up your café"
+      lede="Use the invite code from Shoot. Customers see your café once you’ve set it up and gone live."
+      backLabel="Back to sign-in"
+      busy={busy}
+      footer={
+        <Button onPress={submit} disabled={!canSubmit} loading={busy}>
+          {'Sign up'}
+        </Button>
+      }
+    >
+      <LabeledField
+        label="Invite code"
+        placeholder="ABCD-EFGH"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        {...field('code')}
+      />
+      <LabeledField label="Café name" autoCapitalize="words" {...field('cafeName')} />
+      <LabeledField
+        label="Your name"
+        autoCapitalize="words"
+        autoComplete="name"
+        textContentType="name"
+        {...field('name')}
+      />
+      <LabeledField
+        label="Email"
+        placeholder="cafe@example.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        textContentType="username"
+        {...field('email')}
+      />
+      <LabeledField
+        label="Password"
+        hint="At least 8 characters. You sign in with this email and password."
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+        onSubmitEditing={submit}
+        {...field('password')}
+      />
+      {error && (
+        <ThemedText type="subhead" color="error" accessibilityRole="alert">
+          {error}
+        </ThemedText>
+      )}
+    </FormPage>
   );
 }

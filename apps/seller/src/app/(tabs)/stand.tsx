@@ -38,7 +38,15 @@ export default function StandScreen() {
           <ThemedText type="title" weight="bold">
             {cafe?.name ?? ' '}
           </ThemedText>
-          <ThemedText color="ink2">{cafe?.phone || ' '}</ThemedText>
+          <ThemedText color="ink2">{cafe?.phone || 'No phone number yet'}</ThemedText>
+          <Button
+            variant="secondary"
+            onPress={() => router.push('/cafe-details')}
+            disabled={!cafe}
+            style={{ marginTop: 8 }}
+          >
+            {'Café details'}
+          </Button>
         </View>
 
         <View
