@@ -1,8 +1,8 @@
-import { applyOrderUpdate, type Order, paymentLine } from '@shoot/shared';
+import { applyOrderUpdate, customerCanCall, type Order, paymentLine } from '@shoot/shared';
 import {
   Button,
   CallButton,
-  DeliveryMap,
+  ExpandableMap,
   Icon,
   type MapDot,
   Radius,
@@ -91,13 +91,19 @@ export default function OrderStatusScreen() {
 
         {isLive(order) && (
           <View style={{ gap: 8 }}>
-            <DeliveryMap
+            <ExpandableMap
               places={[
                 { id: 'spot', kind: 'spot', coordinates: order.deliverTo, title: 'Your spot' },
               ]}
               dots={dots}
               showMyLocation
               style={{ height: MAP_HEIGHT }}
+              title={STATUS_LABEL[order.status]}
+              banner={
+                <ThemedText type="subhead" color="ink2">
+                  {statusDetail(order, orders.dataUpdatedAt)}
+                </ThemedText>
+              }
               accessibilityLabel={
                 seller
                   ? `Map: ${order.cafeName} is on the way to your spot.`
@@ -114,7 +120,10 @@ export default function OrderStatusScreen() {
 
         <Items order={order} />
 
-        {isLive(order) && <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />}
+        {/* Only once the café has accepted: before that it hasn't promised anything. */}
+        {customerCanCall(order.status) && (
+          <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />
+        )}
 
         {order.status === 'received' && <CancelOrder order={order} />}
 
@@ -135,8 +144,8 @@ function statusDetail(order: Order, now: number) {
       return `Waiting for ${order.cafeName} to accept. You’re only charged once they do.`;
     case 'preparing':
       return left !== null && left > 0
-        ? `${order.cafeName} is making it. Arriving around ${time}.`
-        : `${order.cafeName} is making it. Any moment now.`;
+        ? `${order.cafeName} is making your order. Arriving around ${time}.`
+        : `${order.cafeName} is making your order. Any moment now.`;
     case 'on-the-way':
       return `${order.cafeName} is walking over to your spot.`;
     case 'delivered':

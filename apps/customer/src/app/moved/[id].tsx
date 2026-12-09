@@ -1,4 +1,4 @@
-import { isLiveStatus } from '@shoot/shared';
+import { customerCanCall, isLiveStatus } from '@shoot/shared';
 import { Button, CallButton, ThemedText, SheetContent } from '@shoot/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
@@ -47,10 +47,14 @@ export default function MovedSheet() {
           {'You’re outside the delivery area'}
         </ThemedText>
         <ThemedText color="ink2">
-          {`${order.cafeName} delivers within ${formatDistance(cafe.radiusM)}, and you’ve moved further than that. Go back to your first spot, or call them.`}
+          {customerCanCall(order.status)
+            ? `${order.cafeName} delivers within ${formatDistance(cafe.radiusM)}, and you’ve moved further than that. Go back to your first spot, or call them.`
+            : `${order.cafeName} delivers within ${formatDistance(cafe.radiusM)}, and you’ve moved further than that. Go back to your first spot.`}
         </ThemedText>
         <View style={{ gap: 12, marginTop: 8 }}>
-          <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />
+          {customerCanCall(order.status) && (
+            <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />
+          )}
           <Button variant="text" onPress={() => router.back()}>
             {'OK'}
           </Button>

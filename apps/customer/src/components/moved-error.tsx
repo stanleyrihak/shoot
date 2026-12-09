@@ -1,4 +1,4 @@
-import type { Order } from '@shoot/shared';
+import { customerCanCall, type Order } from '@shoot/shared';
 import { Button, CallButton, CameraColors, ThemedText } from '@shoot/ui';
 import { View } from 'react-native';
 
@@ -8,7 +8,9 @@ import { OutOfRangeError } from '@/data/use-check-range';
 /** What went wrong with a new spot, in the app's words (E10). */
 export function movedErrorText(error: unknown, order: Order) {
   if (error instanceof OutOfRangeError) {
-    return `That’s outside ${order.cafeName}’s delivery area. Call them, or go back to your first spot.`;
+    return customerCanCall(order.status)
+      ? `That’s outside ${order.cafeName}’s delivery area. Call them, or go back to your first spot.`
+      : `That’s outside ${order.cafeName}’s delivery area. Go back to your first spot.`;
   }
   if (error instanceof SpotNotValidError) {
     return `That code isn’t a spot of ${order.cafeName}. Scan the code at your seat.`;
@@ -42,7 +44,9 @@ export function MovedError({
           {'Try again'}
         </Button>
       )}
-      <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />
+      {customerCanCall(order.status) && (
+        <CallButton phone={order.cafePhone} label={`Call ${order.cafeName}`} />
+      )}
     </View>
   );
 }

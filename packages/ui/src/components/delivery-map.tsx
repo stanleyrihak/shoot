@@ -47,6 +47,19 @@ function asCoordinates(point: { latitude?: number; longitude?: number }): Coordi
   return { latitude: point.latitude ?? 0, longitude: point.longitude ?? 0 };
 }
 
+/** The northmost, southmost, eastmost and westmost points of a circle on the map. */
+function areaEdges({ center, radiusM }: { center: Coordinates; radiusM: number }) {
+  const METRES_PER_DEGREE = 111_320;
+  const lat = radiusM / METRES_PER_DEGREE;
+  const lng = radiusM / (METRES_PER_DEGREE * Math.cos((center.latitude * Math.PI) / 180));
+  return [
+    { latitude: center.latitude + lat, longitude: center.longitude },
+    { latitude: center.latitude - lat, longitude: center.longitude },
+    { latitude: center.latitude, longitude: center.longitude + lng },
+    { latitude: center.latitude, longitude: center.longitude - lng },
+  ];
+}
+
 /** Metres. Small enough to read as a dot at street zoom, big enough to see. */
 const DOT_RADIUS_M = 6;
 
@@ -70,15 +83,17 @@ export function DeliveryMap({
 }: Props) {
   const theme = useTheme();
   const points = [...places, ...dots];
+  // The camera shows the whole delivery area too: its four edges count as points.
+  const fitPoints = [...points.map((point) => point.coordinates), ...(area ? areaEdges(area) : [])];
   // Who's on the map. When it changes, the camera is fitted again (and the native map starts
   // over with it, through `key`: its camera prop only sets where it starts).
   const layout = points.map((point) => point.id).join(',');
   const [fit, setFit] = useState(() => ({
     layout,
-    camera: fitCamera(points.map((p) => p.coordinates)),
+    camera: fitCamera(fitPoints),
   }));
   if (fit.layout !== layout) {
-    setFit({ layout, camera: fitCamera(points.map((point) => point.coordinates)) });
+    setFit({ layout, camera: fitCamera(fitPoints) });
   }
   const { camera } = fit;
   // Android's Google Maps crashes when asked for the blue dot without location permission,
