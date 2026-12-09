@@ -38,8 +38,12 @@ export function loadConfig(env: Record<string, string | undefined>) {
     stripeSecretKey: env.STRIPE_SECRET_KEY || undefined,
     /** The app needs this one (pk_test_…) to show Stripe's payment sheet. It isn't secret. */
     stripePublishableKey: env.STRIPE_PUBLISHABLE_KEY || undefined,
-    /** The /dev routes (sell out an item, move the cafés) exist only outside production. */
-    devRoutes: env.NODE_ENV !== 'production',
+    /**
+     * The /dev routes (sell out an item, move the cafés) need no sign-in, so anyone who can
+     * reach the server could use them. They exist only with DEV_ROUTES=1, never in production.
+     * Neither app calls them; they're for testing with curl.
+     */
+    devRoutes: !production && env.DEV_ROUTES === '1',
     /**
      * Development: the password of the test sellers (seller@shoot.com, seller2@…, seller3@…).
      * Every start applies it (db/open.ts), so changing it needs no reset. Production has no

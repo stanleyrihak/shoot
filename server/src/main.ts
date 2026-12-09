@@ -73,6 +73,9 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
       `  seller sign-in: seller@shoot.com / ${config.seedSellerPassword} (also seller2@, seller3@)`,
     );
   }
+  if (config.devRoutes) {
+    console.log('  /dev routes: on (DEV_ROUTES=1), no sign-in needed');
+  }
 });
 app.injectWebSocket(server);
 
