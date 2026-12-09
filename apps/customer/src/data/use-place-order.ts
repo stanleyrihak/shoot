@@ -1,3 +1,4 @@
+import { orderAmounts } from '@shoot/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 
@@ -84,7 +85,12 @@ export function usePlaceOrder() {
       coordinates: here,
       delivery,
       payment: paymentFor(config.payments),
-      expectedTotalCents: cart.subtotalCents + cafe.deliveryFeeCents,
+      // What the screen showed, by the server's own rule (orderAmounts in @shoot/shared).
+      expectedTotalCents: orderAmounts({
+        subtotalCents: cart.subtotalCents,
+        deliveryFeeCents: cafe.deliveryFeeCents,
+        hasServiceFee: cafe.hasServiceFee,
+      }).totalCents,
     });
   }
 
@@ -113,9 +119,11 @@ export function usePlaceOrder() {
       if (error instanceof OutOfRangeError) {
         await queryClient.invalidateQueries({ queryKey: ['cafes'] });
       }
-      // A price changed: the cart takes today's menu, so the total on screen is right.
+      // A price changed: the cart takes today's menu, so the total on screen is right. The
+      // café's delivery fee may have changed too, and with it the service fee: reload the café.
       if (error instanceof PriceChangedError && cart.cafeId) {
         const cafeId = cart.cafeId;
+        await queryClient.invalidateQueries({ queryKey: ['cafes'] });
         const menu = await queryClient.fetchQuery({
           queryKey: ['menu', cafeId],
           queryFn: () => getMenu(cafeId),

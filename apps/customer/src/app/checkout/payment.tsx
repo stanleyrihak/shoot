@@ -1,3 +1,4 @@
+import { orderAmounts } from '@shoot/shared';
 import { Button, Icon, ThemedText, ThemedView, Radius, Shadow, useTheme } from '@shoot/ui';
 import { Image } from 'expo-image';
 import { Redirect, router, Stack } from 'expo-router';
@@ -36,8 +37,13 @@ export default function PaymentScreen() {
     return <Redirect href="/checkout/spot" />;
   }
 
-  const deliveryFeeCents = cafe?.deliveryFeeCents ?? 0;
-  const total = cart.subtotalCents + deliveryFeeCents;
+  // The same rule as the server's: a café that takes its own payments adds the service fee.
+  const amounts = orderAmounts({
+    subtotalCents: cart.subtotalCents,
+    deliveryFeeCents: cafe?.deliveryFeeCents ?? 0,
+    hasServiceFee: cafe?.hasServiceFee ?? false,
+  });
+  const total = amounts.totalCents;
   // Closing Stripe's sheet isn't a failure, so it never shows a message (see onError below).
   const failed = placeOrder.isError && !(placeOrder.error instanceof PaymentCancelledError);
 
@@ -88,8 +94,7 @@ export default function PaymentScreen() {
         <View style={{ marginTop: 12 }}>
           <PriceSummary
             variant="card"
-            subtotalCents={cart.subtotalCents}
-            deliveryFeeCents={deliveryFeeCents}
+            {...amounts}
             totalLabel={`Pay ${cafe?.name ?? 'the café'}`}
           />
         </View>

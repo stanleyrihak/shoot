@@ -1,4 +1,4 @@
-import type { MenuItem } from '@shoot/shared';
+import { type MenuItem, orderAmounts } from '@shoot/shared';
 import { Banner, Button, TextField, ThemedText, ThemedView, useTheme } from '@shoot/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -177,8 +177,11 @@ export default function CartScreen() {
 
       <View style={{ paddingHorizontal: GUTTER, paddingBottom: insets.bottom + 12, gap: 12 }}>
         <PriceSummary
-          subtotalCents={cart.subtotalCents}
-          deliveryFeeCents={cafe?.deliveryFeeCents ?? 0}
+          {...orderAmounts({
+            subtotalCents: cart.subtotalCents,
+            deliveryFeeCents: cafe?.deliveryFeeCents ?? 0,
+            hasServiceFee: cafe?.hasServiceFee ?? false,
+          })}
         />
         <Button onPress={goToCheckout} loading={checking}>
           {'Go to checkout'}
