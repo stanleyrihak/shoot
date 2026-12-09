@@ -38,7 +38,12 @@ export function sellerAuthRoutes(deps: Deps) {
       .prepare('SELECT id, cafe_id, email, name FROM staff WHERE id = ?')
       .get(staffId) as { id: string; cafe_id: string; email: string; name: string };
     const cafe: CafeRow = getCafeRow(db, staff.cafe_id);
-    return { id: staff.id, name: staff.name, email: staff.email, cafe: toCafe(cafe, origin) };
+    return {
+      id: staff.id,
+      name: staff.name,
+      email: staff.email,
+      cafe: toCafe(cafe, origin, deps.now()),
+    };
   }
 
   /** A new session for this staff member: the token the app sends with every request. */

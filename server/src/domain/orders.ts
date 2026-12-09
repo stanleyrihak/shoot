@@ -8,6 +8,7 @@ import { type Coordinates, distanceInMetres } from '../geo.ts';
 import { getCafeRow, getLiveCafeRow } from '../routes/cafes.ts';
 import type { MenuItemRow, OrderRow } from '../views.ts';
 import type { OrderEvent } from './events.ts';
+import { openState } from './hours.ts';
 import { claimPhotos, deletePhoto, deletePhotos, unclaimPhoto } from './photos.ts';
 
 // Every rule about an order's life lives here: what it takes to place one, who may move it to
@@ -165,7 +166,7 @@ export async function createOrder(
   // Only a live café takes orders; one still setting up is 404 like an unknown one.
   const cafe = getLiveCafeRow(db, input.cafeId);
 
-  if (cafe.is_open !== 1) {
+  if (!openState(cafe, deps.now()).isOpen) {
     throw new HttpError(409, 'cafe_closed', `${cafe.name} isn’t open right now.`);
   }
   if (cafe.is_paused === 1) {

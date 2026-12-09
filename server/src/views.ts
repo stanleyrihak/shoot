@@ -1,6 +1,8 @@
 // Turns database rows into the JSON the API sends. Rows use snake_case and store lists as
 // JSON text; the API uses camelCase, real lists, and full image URLs.
 
+import { type OpeningHours, openState } from './domain/hours.ts';
+
 export type CafeRow = {
   id: string;
   name: string;
@@ -18,6 +20,9 @@ export type CafeRow = {
   phone: string;
   /** 'draft' or 'live' (schema.ts, ADDED_COLUMNS). */
   status: string;
+  /** JSON OpeningHours (domain/hours.ts), or null for a café without hours. */
+  opening_hours: string | null;
+  time_zone: string;
 };
 
 export type MenuItemRow = {
@@ -64,7 +69,9 @@ export function absolute(origin: string, path: string): string {
   return path.startsWith('http') ? path : `${origin}${path}`;
 }
 
-export function toCafe(row: CafeRow, origin: string) {
+/** `now` decides isOpen and openUntil, from the café's opening hours. */
+export function toCafe(row: CafeRow, origin: string, now: number) {
+  const { isOpen, openUntil } = openState(row, now);
   return {
     id: row.id,
     name: row.name,
@@ -73,8 +80,9 @@ export function toCafe(row: CafeRow, origin: string) {
     coverImage: row.cover_image ? absolute(origin, row.cover_image) : '',
     coordinates: { latitude: row.latitude, longitude: row.longitude },
     radiusM: row.radius_m,
-    openUntil: row.open_until,
-    isOpen: row.is_open === 1,
+    openUntil,
+    isOpen,
+    openingHours: row.opening_hours ? (JSON.parse(row.opening_hours) as OpeningHours) : null,
     isPaused: row.is_paused === 1,
     readyInMin: row.ready_in_min,
     deliveryFeeCents: row.delivery_fee_cents,

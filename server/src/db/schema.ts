@@ -161,4 +161,9 @@ export const ADDED_COLUMNS: { table: string; column: string; definition: string 
   // draft: signed up, not shown to customers. live: shown and taking orders. The test cafés
   // and every café from before this column are live; a café that signs up starts as draft.
   { table: 'cafes', column: 'status', definition: "TEXT NOT NULL DEFAULT 'live'" },
+  // JSON: { mon: { opens: "07:30", closes: "18:00" } | null, …, sun } (domain/hours.ts).
+  // Null for a café without hours, like the test cafés: is_open and open_until apply then.
+  { table: 'cafes', column: 'opening_hours', definition: 'TEXT' },
+  // Where the opening hours are meant: "18:00" in Helsinki is 16:00 UTC in winter.
+  { table: 'cafes', column: 'time_zone', definition: "TEXT NOT NULL DEFAULT 'Europe/Helsinki'" },
 ];

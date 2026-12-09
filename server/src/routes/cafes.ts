@@ -85,10 +85,12 @@ export function cafeRoutes(deps: Deps) {
     const rows = db
       .prepare("SELECT * FROM cafes WHERE status = 'live' AND latitude IS NOT NULL ORDER BY name")
       .all() as CafeRow[];
-    return c.json(rows.map((row) => toCafe(row, originOf(c))));
+    return c.json(rows.map((row) => toCafe(row, originOf(c), deps.now())));
   });
 
-  app.get('/cafes/:id', (c) => c.json(toCafe(getLiveCafeRow(db, c.req.param('id')), originOf(c))));
+  app.get('/cafes/:id', (c) =>
+    c.json(toCafe(getLiveCafeRow(db, c.req.param('id')), originOf(c), deps.now())),
+  );
 
   app.get('/cafes/:id/menu', (c) => {
     const id = c.req.param('id');

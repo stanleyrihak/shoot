@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { parseOpeningHours } from '../domain/hours.ts';
 import { HttpError } from '../errors.ts';
 import { originOf, readJson } from '../request.ts';
 import {
@@ -32,6 +33,8 @@ export function sellerCafeRoutes(deps: Deps) {
    * - `name`, `phone` (for the customer's Call button), `readyInMin` (minutes from accept to
    *   ready), `radiusM` (how far it delivers), `categories` (Home's filters): the profile.
    *   Orders keep the name and phone they were placed with.
+   * - `openingHours` ({ mon: { opens, closes } | null, …, sun }): the server decides from them
+   *   whether the café is open (domain/hours.ts).
    * - `isPaused` ("Pause orders"): the café stays visible, but new orders get 409 cafe_paused.
    * - `coordinates` ("Sell from here"): the selling point, which the delivery range is measured
    *   from. It can't move while an order is unfinished: the customer chose the café by its
@@ -59,6 +62,9 @@ export function sellerCafeRoutes(deps: Deps) {
         (value, index) => asOneOf(value, `categories[${index}]`, CATEGORIES),
       );
       profile.categories = JSON.stringify([...new Set(categories)]);
+    }
+    if (body.openingHours !== undefined) {
+      profile.opening_hours = JSON.stringify(parseOpeningHours(body.openingHours));
     }
 
     if (coordinates) {
@@ -88,7 +94,7 @@ export function sellerCafeRoutes(deps: Deps) {
       ).run(...Object.values(profile), cafeId);
     }
     const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
-    return c.json(toCafe(cafe, originOf(c)));
+    return c.json(toCafe(cafe, originOf(c), deps.now()));
   });
 
   /** The Menu tab: every item of the café in menu order, sold-out ones too. */
