@@ -137,6 +137,15 @@ CREATE TABLE IF NOT EXISTS uploads (
   created_at  TEXT NOT NULL
 );
 
+-- Invites for new cafés (domain/invites.ts). A café signs up with a code, which works once.
+CREATE TABLE IF NOT EXISTS invites (
+  code        TEXT PRIMARY KEY,  -- "ABCD-EFGH"
+  created_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL,
+  used_at     TEXT,
+  cafe_id     TEXT REFERENCES cafes(id)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key    TEXT PRIMARY KEY,
   value  TEXT NOT NULL

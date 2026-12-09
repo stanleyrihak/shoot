@@ -68,8 +68,9 @@ export function toCafe(row: CafeRow, origin: string) {
   return {
     id: row.id,
     name: row.name,
-    image: absolute(origin, row.image),
-    coverImage: absolute(origin, row.cover_image),
+    // Empty for a café that hasn't added its photos yet (only its seller sees it then).
+    image: row.image ? absolute(origin, row.image) : '',
+    coverImage: row.cover_image ? absolute(origin, row.cover_image) : '',
     coordinates: { latitude: row.latitude, longitude: row.longitude },
     radiusM: row.radius_m,
     openUntil: row.open_until,

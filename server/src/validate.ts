@@ -15,6 +15,24 @@ export function asString(value: unknown, field: string, maxLength = 500): string
   return value;
 }
 
+/** Text without the spaces around it, `min` to `max` characters long: a name, for example. */
+export function asText(value: unknown, field: string, min: number, max: number): string {
+  const text = asString(value, field, max + 50).trim();
+  if (text.length < min || text.length > max) {
+    invalid(field, `text of ${min} to ${max} characters`);
+  }
+  return text;
+}
+
+/** "Anna@Example.com " becomes "anna@example.com". Checks the shape only: a@b.c. */
+export function asEmail(value: unknown, field = 'email'): string {
+  const email = asString(value, field, 200).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    invalid(field, 'an email address');
+  }
+  return email;
+}
+
 export function asInteger(value: unknown, field: string, min: number, max: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
     invalid(field, `a whole number from ${min} to ${max}`);

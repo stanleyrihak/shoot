@@ -17,6 +17,7 @@
     "check": "npm run types:check && npm run format:check && npm test",
     "test": "node --test \"test/**/*.test.ts\"",
     "create-seller": "node --env-file-if-exists=.env.local scripts/create-seller.ts",
+    "create-invite": "node --env-file-if-exists=.env.local scripts/create-invite.ts",
     "tunnel": "node --env-file-if-exists=.env.local scripts/tunnel.ts"
   },
   "devDependencies": {
