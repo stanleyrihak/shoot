@@ -98,8 +98,8 @@ A photo belongs to the customer who uploaded it, and to one order. An order with
 
 Placing an order takes two calls, because the customer pays in between:
 
-1. `POST /orders` checks the order and reserves the money. It answers 201 `{ order, payment: { clientSecret } }`, with the order in status `pending-payment`.
-2. The app shows Stripe's payment sheet with `clientSecret`. With fake payments it's `null` and there's no sheet.
+1. `POST /orders` checks the order and reserves the money. It answers 201 `{ order, payment: { clientSecret, stripeAccountId } }`, with the order in status `pending-payment`.
+2. The app shows Stripe's payment sheet with `clientSecret`, on the café's Stripe account when `stripeAccountId` isn't null (see "Cafés: payments"). With fake payments `clientSecret` is `null` and there's no sheet.
 3. `POST /orders/:id/confirm` checks that the money is held and sends the order to the café. The order becomes `received`, with `acceptBy` five minutes ahead.
 
 ```json
@@ -134,7 +134,7 @@ Placing an order takes two calls, because the customer pays in between:
 | `GET /orders` | Your orders, newest first. Unpaid ones are left out. |
 | `GET /orders/:id` | One of your orders. Someone else's gives 404. |
 
-An order: `id, number, cafeId, cafeName, cafeImage, lines, note, subtotalCents, deliveryFeeCents, totalCents, delivery, deliverTo, cafePhone, customerPhone, paymentLabel, status, createdAt, acceptBy, acceptedAt, readyAt, declineReason, updatedAt`.
+An order: `id, number, cafeId, cafeName, cafeImage, lines, note, subtotalCents, deliveryFeeCents, serviceFeeCents, totalCents, delivery, deliverTo, cafePhone, customerPhone, paymentLabel, status, createdAt, acceptBy, acceptedAt, readyAt, declineReason, updatedAt`.
 
 `deliverTo` is the delivery spot: the coordinates the customer paid from, for every kind of delivery. `cafePhone` and `customerPhone` are copied when the order is placed, for the Call buttons.
 
@@ -174,10 +174,10 @@ A new café gets an invite code from Shoot (`npm run create-invite`). It signs u
 | Request | Answer |
 |---|---|
 | `POST /seller/auth/sign-up` `{ code, email, password, name, cafeName }` | 201 `{ token, seller }`, signed in. Creates the café as a draft and its owner's account. The code works once, in upper or lower case, with or without the dash. Errors: 400 `invalid_invite` (unknown, used or expired), 409 `email_taken`, 400 for a password under 8 characters. |
-| `GET /seller/me` | The seller with their café, and `missingToGoLive`: what a draft café still needs (`phone`, `location`, `image`, `cover`, `openingHours`, `menu`). Empty once live. |
+| `GET /seller/me` | The seller with their café, and `missingToGoLive`: what a draft café still needs (`phone`, `location`, `image`, `cover`, `openingHours`, `menu`, `payments`). Empty once live. |
 | `PATCH /seller/cafe` `{ name?, phone?, readyInMin?, radiusM?, deliveryFeeCents?, categories?, openingHours?, isPaused?, coordinates? }` | The café. Only the fields sent change, and a bad field changes nothing. `radiusM`: 20 to 500. `deliveryFeeCents`: 0 to 500, the café's own fee for bringing the order; placed orders keep theirs. `categories`: some of `coffee`, `pastry`, `lunch`. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. |
 | `POST /seller/cafe/photos/image`, `POST /seller/cafe/photos/cover` | The café with its new photo: the photo's bytes as the body, like `POST /uploads`. |
-| `POST /seller/cafe/publish` | The café, now `live`. 409 `not_ready` with `missing` while something is missing. |
+| `POST /seller/cafe/publish` | The café, now `live`. 409 `not_ready` with `missing` while something is missing; it asks Stripe about `payments` again first. A café that is already live answers as it is. |
 | `GET /seller/menu` | Every item of the café, in menu order, sold-out ones too. |
 | `POST /seller/menu-items` `{ name, priceCents, section, description? }` | 201, the new item, at the end of the menu. `section`: `coffee`, `tea`, `pastry`, `lunch`. |
 | `PATCH /seller/menu-items/:id` `{ soldOut?, name?, priceCents?, description?, section? }` | The item. Orders already placed keep their name and price. |
@@ -185,6 +185,18 @@ A new café gets an invite code from Shoot (`npm run create-invite`). It signs u
 | `DELETE /seller/menu-items/:id` | 204. Off the menu for good; past orders keep their copy, and a cart that still has it gets 409 `sold_out`. |
 
 Another café's item gives 404 `item_not_found`. Café and menu photos are served from `/media/…`, are public, and stay when replaced, because past orders still show them.
+
+### Cafés: payments (Stripe Connect)
+
+Each café that signs up gets its own Stripe account. Customers pay the café directly, Stripe pays the café out, and Shoot takes €0.10 per order (Stripe's "application fee"). The café gets the full Stripe Dashboard with its own login, Stripe bills the café for its card fees, and Stripe carries any losses a café can't pay back, so Shoot pays no Connect fees. The test cafés have no account of their own: their orders are paid to Shoot's account, without a service fee, as before.
+
+| Request | Answer |
+|---|---|
+| `GET /seller/payments` | `{ status }`: `not_started` (no Stripe account yet), `pending` (Stripe still needs details) or `ready`. Asks Stripe each time. |
+| `POST /seller/payments/onboarding` | `{ url, status }`. Creates the café's Stripe account the first time. `url` is Stripe's own form, where the owner fills in their business, identity and bank details; open it in the phone's browser. A link works once and expires within minutes, so ask for a new one on every tap. With fake payments `url` is `null` and the café is ready at once. |
+| `GET /stripe/onboarding/return`, `GET /stripe/onboarding/refresh` | Where Stripe's form sends the browser back (done, or the link expired). A small page that opens `shootseller://payments?state=done` (or `expired`); the app then checks the status or asks for a new link. |
+
+An order from a café with its own account costs its items and delivery fee plus a **service fee**: Stripe's fee and Shoot's, so that after Stripe takes 1.5% + €0.25 the café keeps exactly its prices (`serviceFeeCents` in `@shoot/shared`: €2.00 becomes €2.39). Cafés show `hasServiceFee: true`, orders show `serviceFeeCents`, and `POST /orders` answers `payment.stripeAccountId`, the café's account, which the app's payment sheet must be set up with. On premium cards or cards from outside Europe, Stripe's fee is a few cents higher, and the café gets those few cents less.
 
 ### Live updates
 
@@ -228,7 +240,8 @@ Only with `DEV_ROUTES=1`, never in production. They need no sign-in, so anyone w
 ## Not built yet
 
 - Real SMS (an SMS service) and real money (Stripe live mode).
-- Payouts to cafés (Stripe Connect): every payment still goes to the one Stripe account in `server/.env.local`.
-- Staff roles: everyone signed in for a café can change its profile and menu.
+- Stripe webhooks: the server asks Stripe about a café's account when the seller looks or goes live; Stripe doesn't tell it on its own yet.
+- The apps' side of café sign-up, setup and payments: the API is ready, the screens aren't. The customer app doesn't show the service fee or set up its payment sheet with the café's account yet.
+- Staff roles: everyone signed in for a café can change its profile, menu and payments.
 - Photo privacy beyond random names: anyone with a photo's URL can open it until the order ends.
 - HTTPS. Phones allow plain HTTP to a computer on the same Wi-Fi during development only.
