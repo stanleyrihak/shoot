@@ -2,7 +2,6 @@ import { Icon, CameraColors, Radius, useTheme } from '@shoot/ui';
 import { CameraView } from 'expo-camera';
 import { Image } from 'expo-image';
 import { router, useIsFocused } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import Animated, {
@@ -17,6 +16,7 @@ import { CameraHeader } from '@/components/camera/camera-header';
 import { ShutterButton } from '@/components/camera/shutter-button';
 import { CameraNote, Viewfinder, ViewfinderHint } from '@/components/camera/viewfinder';
 import { CameraAccessDenied } from '@/components/camera-access-denied';
+import { ScreenStatusBar } from '@/components/screen-status-bar';
 import { useNearbyCafe } from '@/data/queries';
 import { useCameraAccess } from '@/hooks/use-camera-access';
 import { useCart } from '@/providers/cart-provider';
@@ -89,7 +89,7 @@ function TwoShotCamera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: CameraColors.bg, paddingTop: insets.top }}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <CameraHeader onClose={() => router.back()} closeLabel="Close camera" />
 
       <Viewfinder>

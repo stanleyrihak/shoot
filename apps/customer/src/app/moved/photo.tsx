@@ -1,7 +1,6 @@
 import { CameraColors } from '@shoot/ui';
 import { CameraView } from 'expo-camera';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +10,7 @@ import { ShutterButton } from '@/components/camera/shutter-button';
 import { CameraNote, Viewfinder, ViewfinderHint } from '@/components/camera/viewfinder';
 import { CameraAccessDenied } from '@/components/camera-access-denied';
 import { MovedError } from '@/components/moved-error';
+import { ScreenStatusBar } from '@/components/screen-status-bar';
 import { useOrders } from '@/data/queries';
 import { useCameraAccess } from '@/hooks/use-camera-access';
 import { useUpdateSpot } from '@/hooks/use-update-spot';
@@ -64,7 +64,7 @@ function OneShotCamera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: CameraColors.bg, paddingTop: insets.top }}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <CameraHeader onClose={() => router.back()} closeLabel="Close camera" />
 
       <Viewfinder>

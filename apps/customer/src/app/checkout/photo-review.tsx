@@ -1,12 +1,12 @@
 import { Button, CameraColors, Radius, useTheme } from '@shoot/ui';
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CameraHeader } from '@/components/camera/camera-header';
 import { CameraNote, Viewfinder } from '@/components/camera/viewfinder';
+import { ScreenStatusBar } from '@/components/screen-status-bar';
 import { useCheckout } from '@/providers/checkout-provider';
 
 /** 2.5 Happy with this photo? Your spot big, the selfie in the corner. */
@@ -22,7 +22,7 @@ export default function PhotoReviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: CameraColors.bg, paddingTop: insets.top }}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <CameraHeader onClose={() => router.back()} closeLabel="Close camera" />
 
       <View

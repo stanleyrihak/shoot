@@ -104,13 +104,12 @@ function RootNavigator() {
               contentStyle: { backgroundColor: theme.surface },
             }}
           />
-          {/* Dark camera screens: light status bar. On iOS each screen sets its own, so
-              expo-status-bar's <StatusBar> inside the screen isn't enough there. */}
-          <Stack.Screen name="moved/photo" options={{ statusBarStyle: 'light' }} />
+          {/* Dark camera screens: they set a light status bar themselves (ScreenStatusBar). */}
+          <Stack.Screen name="moved/photo" />
           {/* A header with a back arrow, so you can give up and return to Profile. */}
           <Stack.Screen name="change-phone" options={legalScreenOptions} />
           <Stack.Screen name="change-code" options={legalScreenOptions} />
-          <Stack.Screen name="moved/scan" options={{ statusBarStyle: 'light' }} />
+          <Stack.Screen name="moved/scan" />
         </Stack.Protected>
 
         <Stack.Protected guard={!hasOnboarded} redirectTo="/">
