@@ -47,6 +47,14 @@ export default function StandScreen() {
           >
             {'Café details'}
           </Button>
+          <Button
+            variant="secondary"
+            icon="clock"
+            onPress={() => router.push('/opening-hours')}
+            disabled={!cafe}
+          >
+            {'Opening hours'}
+          </Button>
         </View>
 
         <View

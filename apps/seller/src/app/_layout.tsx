@@ -116,6 +116,7 @@ function RootNavigator() {
         />
         <Stack.Screen name="stand-location" />
         <Stack.Screen name="cafe-details" />
+        <Stack.Screen name="opening-hours" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
