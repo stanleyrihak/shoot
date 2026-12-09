@@ -30,12 +30,21 @@ CREATE TABLE IF NOT EXISTS sessions (
   CHECK ((user_id IS NULL) != (staff_id IS NULL))
 );
 
--- The last SMS code sent to each number.
+-- The last SMS code sent to each number. attempts: wrong guesses for this code.
 CREATE TABLE IF NOT EXISTS login_codes (
   phone       TEXT PRIMARY KEY,
   code        TEXT NOT NULL,
   expires_at  INTEGER NOT NULL,
   attempts    INTEGER NOT NULL DEFAULT 0
+);
+
+-- Codes sent and wrong guesses per number until window_ends_at (routes/auth.ts). A new code
+-- doesn't reset these, so nobody can guess all million codes by asking for new ones.
+CREATE TABLE IF NOT EXISTS sms_limits (
+  phone           TEXT PRIMARY KEY,
+  window_ends_at  INTEGER NOT NULL,
+  codes_sent      INTEGER NOT NULL DEFAULT 0,
+  wrong_guesses   INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS cafes (
