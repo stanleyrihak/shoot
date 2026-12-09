@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { hashPassword, hashPasswordSync, verifyPassword } from '../auth/passwords.ts';
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { missingToGoLive } from '../domain/go-live.ts';
 import { normalizeInviteCode } from '../domain/invites.ts';
 import { HttpError } from '../errors.ts';
 import { bearerToken, originOf, readJson } from '../request.ts';
@@ -33,6 +34,10 @@ export function sellerAuthRoutes(deps: Deps) {
   const { db } = deps;
   const app = new Hono();
 
+  /**
+   * The seller and their café. `missingToGoLive` lists what a draft café still needs before
+   * it can go live (domain/go-live.ts), for the seller app's checklist; empty once live.
+   */
   function sellerJson(staffId: string, origin: string) {
     const staff = db
       .prepare('SELECT id, cafe_id, email, name FROM staff WHERE id = ?')
@@ -43,6 +48,7 @@ export function sellerAuthRoutes(deps: Deps) {
       name: staff.name,
       email: staff.email,
       cafe: toCafe(cafe, origin, deps.now()),
+      missingToGoLive: cafe.status === 'live' ? [] : missingToGoLive(db, cafe),
     };
   }
 

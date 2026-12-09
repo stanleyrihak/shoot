@@ -4,9 +4,11 @@ import { Hono } from 'hono';
 
 import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
+import { describeSteps, missingToGoLive } from '../domain/go-live.ts';
 import { parseOpeningHours } from '../domain/hours.ts';
 import { HttpError } from '../errors.ts';
 import { originOf, readJson } from '../request.ts';
+import { getCafeRow } from './cafes.ts';
 import { photoLimit, readPhoto, saveMedia } from './files.ts';
 import {
   asArray,
@@ -117,6 +119,21 @@ export function sellerCafeRoutes(deps: Deps) {
     db.prepare(`UPDATE cafes SET ${column} = ? WHERE id = ?`).run(stored, cafeId);
     const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
     return c.json(toCafe(cafe, originOf(c), deps.now()));
+  });
+
+  /**
+   * "Go live": the café appears for customers and takes orders. Only once it has everything
+   * they need (domain/go-live.ts); otherwise 409 not_ready with `missing`, the steps left.
+   * A café that is already live answers as it is.
+   */
+  app.post('/seller/cafe/publish', (c) => {
+    const { cafeId } = requireSeller(c, deps);
+    const missing = missingToGoLive(db, getCafeRow(db, cafeId));
+    if (missing.length > 0) {
+      throw new HttpError(409, 'not_ready', `Add ${describeSteps(missing)} first.`, { missing });
+    }
+    db.prepare("UPDATE cafes SET status = 'live' WHERE id = ?").run(cafeId);
+    return c.json(toCafe(getCafeRow(db, cafeId), originOf(c), deps.now()));
   });
 
   /** One of this café's menu items, or 404: another café's item can't be changed. */
