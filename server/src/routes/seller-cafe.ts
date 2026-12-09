@@ -4,19 +4,38 @@ import { requireSeller } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { originOf, readJson } from '../request.ts';
-import { asBoolean, asCoordinates, asInteger, asString } from '../validate.ts';
+import {
+  asArray,
+  asBoolean,
+  asCoordinates,
+  asInteger,
+  asOneOf,
+  asPhone,
+  asString,
+  asText,
+} from '../validate.ts';
 import { type CafeRow, type MenuItemRow, toCafe, toMenuItem } from '../views.ts';
 
-/** The seller's own café and menu: pause orders, sell from here, sold out, prices. */
+/** The filters on the customer's Home screen a café can appear under. */
+const CATEGORIES = ['coffee', 'pastry', 'lunch'] as const;
+/** The furthest a café may deliver: the seller walks there and back with the order. */
+const MAX_RADIUS_M = 500;
+
+/** The seller's own café and menu: profile, pause orders, sell from here, sold out, prices. */
 export function sellerCafeRoutes(deps: Deps) {
   const { db } = deps;
   const app = new Hono();
 
   /**
-   * The Stand tab. `isPaused` ("Pause orders"): the café stays visible, but new orders get 409
-   * cafe_paused. `coordinates` ("Sell from here"): the selling point, which the delivery range
-   * is measured from. It can't move while an order is unfinished: the customer chose the café
-   * by its distance, and the seller is walking from it.
+   * The Stand tab. Every field is optional; only the ones sent change.
+   *
+   * - `name`, `phone` (for the customer's Call button), `readyInMin` (minutes from accept to
+   *   ready), `radiusM` (how far it delivers), `categories` (Home's filters): the profile.
+   *   Orders keep the name and phone they were placed with.
+   * - `isPaused` ("Pause orders"): the café stays visible, but new orders get 409 cafe_paused.
+   * - `coordinates` ("Sell from here"): the selling point, which the delivery range is measured
+   *   from. It can't move while an order is unfinished: the customer chose the café by its
+   *   distance, and the seller is walking from it.
    */
   app.patch('/seller/cafe', async (c) => {
     const { cafeId } = requireSeller(c, deps);
@@ -25,6 +44,22 @@ export function sellerCafeRoutes(deps: Deps) {
     const isPaused = body.isPaused === undefined ? undefined : asBoolean(body.isPaused, 'isPaused');
     const coordinates =
       body.coordinates === undefined ? undefined : asCoordinates(body.coordinates, 'coordinates');
+    // The profile's columns and their new values.
+    const profile: Record<string, string | number> = {};
+    if (body.name !== undefined) profile.name = asText(body.name, 'name', 1, 60);
+    if (body.phone !== undefined) profile.phone = asPhone(body.phone);
+    if (body.readyInMin !== undefined) {
+      profile.ready_in_min = asInteger(body.readyInMin, 'readyInMin', 1, 60);
+    }
+    if (body.radiusM !== undefined) {
+      profile.radius_m = asInteger(body.radiusM, 'radiusM', 20, MAX_RADIUS_M);
+    }
+    if (body.categories !== undefined) {
+      const categories = asArray(body.categories, 'categories', CATEGORIES.length).map(
+        (value, index) => asOneOf(value, `categories[${index}]`, CATEGORIES),
+      );
+      profile.categories = JSON.stringify([...new Set(categories)]);
+    }
 
     if (coordinates) {
       const busy = db
@@ -44,6 +79,13 @@ export function sellerCafeRoutes(deps: Deps) {
     }
     if (isPaused !== undefined) {
       db.prepare('UPDATE cafes SET is_paused = ? WHERE id = ?').run(isPaused ? 1 : 0, cafeId);
+    }
+    const columns = Object.keys(profile);
+    if (columns.length > 0) {
+      // The column names come from the code above, never from the request.
+      db.prepare(
+        `UPDATE cafes SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
+      ).run(...Object.values(profile), cafeId);
     }
     const cafe = db.prepare('SELECT * FROM cafes WHERE id = ?').get(cafeId) as CafeRow;
     return c.json(toCafe(cafe, originOf(c)));

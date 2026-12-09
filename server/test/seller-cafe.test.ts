@@ -20,6 +20,51 @@ async function setup() {
   return { ...t, customer: await signInCustomer(t.app), seller: await signInSeller(t.app) };
 }
 
+test('the seller edits the café’s profile, and customers see it', async () => {
+  const { app, seller } = await setup();
+  const response = await send(
+    app,
+    'PATCH',
+    '/seller/cafe',
+    {
+      name: '  Casablanca Coffee ',
+      phone: '+358 40 765 4321',
+      readyInMin: 6,
+      radiusM: 150,
+      categories: ['coffee', 'lunch', 'coffee'],
+    },
+    seller,
+  );
+  assert.equal(response.status, 200);
+
+  const cafe = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as Record<
+    string,
+    unknown
+  >;
+  assert.equal(cafe.name, 'Casablanca Coffee');
+  assert.equal(cafe.phone, '+358407654321');
+  assert.equal(cafe.readyInMin, 6);
+  assert.equal(cafe.radiusM, 150);
+  assert.deepEqual(cafe.categories, ['coffee', 'lunch']);
+});
+
+test('a bad profile field is 400 and changes nothing', async () => {
+  const { app, seller } = await setup();
+  const response = await send(
+    app,
+    'PATCH',
+    '/seller/cafe',
+    { name: 'New name', radiusM: 5000 },
+    seller,
+  );
+  assert.equal(response.status, 400);
+  assert.equal(((await response.json()) as { field: string }).field, 'radiusM');
+  const cafe = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as { name: string };
+  assert.equal(cafe.name, 'Casablanca');
+  const tea = await send(app, 'PATCH', '/seller/cafe', { categories: ['tea'] }, seller);
+  assert.equal(((await tea.json()) as { field: string }).field, 'categories[0]');
+});
+
 test('sell from here moves the stand, and range is measured from it', async () => {
   const { app, customer, seller } = await setup();
   const moved = await send(app, 'PATCH', '/seller/cafe', { coordinates: FAR }, seller);
