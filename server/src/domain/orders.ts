@@ -140,7 +140,7 @@ async function release(deps: Deps, order: OrderRow) {
 
 /** Turns "/uploads/x.jpg" or "http://host/uploads/x.jpg" into the stored path, or throws. */
 function uploadPath(value: string, field: string) {
-  const match = /\/uploads\/[0-9a-f-]{36}\.(jpg|png|svg)$/.exec(value);
+  const match = /\/uploads\/[0-9a-f-]{36}\.(jpg|png)$/.exec(value);
   if (!match) {
     throw new HttpError(400, 'invalid_field', `"${field}" must be a photo from POST /uploads.`, {
       field,

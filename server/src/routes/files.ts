@@ -11,11 +11,11 @@ import { recordUpload } from '../domain/photos.ts';
 import { HttpError } from '../errors.ts';
 import { originOf } from '../request.ts';
 
+// No SVG: an SVG file can carry scripts, which a browser would run when someone opens it.
 const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
-  '.svg': 'image/svg+xml',
 };
 
 const MAX_UPLOAD_BYTES = 10_000_000;
@@ -71,9 +71,6 @@ export function fileRoutes(deps: Deps) {
       const user = requireUser(c, deps);
       const type = c.req.header('content-type') ?? '';
       const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
-      // The app's dev-only sample selfie is an SVG drawing. SVG can carry scripts, so a real
-      // server would never accept it from users; here it's allowed only outside production.
-      if (deps.config.devRoutes) extensions['image/svg+xml'] = '.svg';
       const extension = extensions[type];
       if (!extension) {
         throw new HttpError(415, 'unsupported_type', 'Send a JPEG or PNG photo.');

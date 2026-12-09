@@ -102,3 +102,13 @@ test('a new spot photo (E10) must be the customer’s own upload too', async () 
   );
   assert.equal(response.status, 400);
 });
+
+test('SVG uploads are refused: an SVG file can carry scripts', async () => {
+  const { app, customer } = await setup();
+  const response = await app.request('http://test.local/uploads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/svg+xml', Authorization: `Bearer ${customer}` },
+    body: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+  });
+  assert.equal(response.status, 415);
+});
