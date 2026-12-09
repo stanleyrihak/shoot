@@ -31,7 +31,10 @@
         {
           "backgroundColor": "#D06224",
           "image": "./assets/images/splash-wordmark.png",
-          "imageWidth": 230
+          "imageWidth": 230,
+          "android": {
+            "imageWidth": 180
+          }
         }
       ],
       "expo-sqlite",
