@@ -8,7 +8,7 @@ import { type Coordinates, distanceInMetres } from '../geo.ts';
 import { getCafeRow } from '../routes/cafes.ts';
 import type { MenuItemRow, OrderRow } from '../views.ts';
 import type { OrderEvent } from './events.ts';
-import { deletePhoto, deletePhotos } from './photos.ts';
+import { deletePhoto, deletePhotos, withoutPhotos } from './photos.ts';
 
 // Every rule about an order's life lives here: what it takes to place one, who may move it to
 // which status, and what happens to the money and the photos on the way. The routes only
@@ -99,11 +99,14 @@ async function move(
     });
   }
   const now = iso(deps.now());
+  // The photos as they are now: the customer may have sent a new spot photo since `order` was read.
+  const photos = ENDED.has(to) ? (getRow(deps, order.id) as OrderRow).delivery : null;
   const all: Record<string, string | null> = {
     ...fields,
     status: to,
     updated_at: now,
-    ...(ENDED.has(to) ? { ended_at: now, accept_by: null } : {}),
+    // An ended order forgets its photos: nobody can open them again, the café included.
+    ...(photos ? { ended_at: now, accept_by: null, delivery: withoutPhotos(photos) } : {}),
   };
   const columns = Object.keys(all);
   const { changes } = deps.db
@@ -119,9 +122,7 @@ async function move(
   const updated = getRow(deps, order.id) as OrderRow;
   // Positions exist only during the walk.
   if (to !== 'on-the-way') deps.tracker.forget(order.id);
-  if (ENDED.has(to)) {
-    await deletePhotos(deps, updated.delivery);
-  }
+  if (photos) await deletePhotos(deps, photos);
   emit(deps, updated, event);
   return updated;
 }

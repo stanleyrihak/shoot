@@ -138,6 +138,19 @@ function Delivery({ order }: { order: Order }) {
     );
   }
 
+  if (!delivery.selfie || !delivery.spot) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Icon name="camera" color="ink2" />
+        <ThemedText color="ink2" style={{ flex: 1 }}>
+          {order.status === 'delivered'
+            ? 'Photos deleted after delivery'
+            : 'Photos deleted when the order ended'}
+        </ThemedText>
+      </View>
+    );
+  }
+
   return (
     <View style={{ gap: 8 }}>
       <ThemedText type="label" color="ink2">
@@ -151,6 +164,8 @@ function Delivery({ order }: { order: Order }) {
           <View key={photo.label} style={{ flex: 1, gap: 6 }}>
             <Image
               source={photo.uri}
+              // Memory only, never on disk: the photos must be gone once the order ends.
+              cachePolicy="memory"
               contentFit="cover"
               accessibilityLabel={photo.label}
               style={{

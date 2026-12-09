@@ -89,8 +89,13 @@ export type Order = {
   subtotalCents: number;
   deliveryFeeCents: number;
   totalCents: number;
-  /** How the courier finds you: a scanned spot, or the two photos plus where you were. */
-  delivery: { kind: 'spot'; spotLabel: string } | { kind: 'photos'; selfie: string; spot: string };
+  /**
+   * How the courier finds you: a scanned spot, or the two photos plus where you were. The
+   * photos are null once the order has ended: the server deletes them then, for privacy.
+   */
+  delivery:
+    | { kind: 'spot'; spotLabel: string }
+    | { kind: 'photos'; selfie: string | null; spot: string | null };
   /** Where to bring it: the customer's position when they paid. Moves only if they update it (E10). */
   deliverTo: Coordinates;
   /** For the Call buttons: the café's number for the customer, the customer's for the café. */

@@ -107,7 +107,8 @@ type StoredCoordinates = { latitude: number; longitude: number };
 // `coordinates` is the delivery spot: the customer's position when they paid.
 type StoredDelivery =
   | { kind: 'spot'; spotLabel: string; coordinates: StoredCoordinates }
-  | { kind: 'photos'; selfie: string; spot: string; coordinates: StoredCoordinates };
+  // No selfie and spot once the order has ended: the photos are deleted then.
+  | { kind: 'photos'; selfie?: string; spot?: string; coordinates: StoredCoordinates };
 
 export function toOrder(row: OrderRow, origin: string) {
   const lines = (JSON.parse(row.lines) as StoredLine[]).map((line) => ({
@@ -119,8 +120,8 @@ export function toOrder(row: OrderRow, origin: string) {
     stored.kind === 'photos'
       ? {
           ...stored,
-          selfie: absolute(origin, stored.selfie),
-          spot: absolute(origin, stored.spot),
+          selfie: stored.selfie ? absolute(origin, stored.selfie) : null,
+          spot: stored.spot ? absolute(origin, stored.spot) : null,
         }
       : stored;
 

@@ -78,7 +78,7 @@ export default function OrderSentScreen() {
             title={
               byPhoto ? `${order.cafeName} has your photo` : `${order.cafeName} knows your spot`
             }
-            image={order.delivery.kind === 'photos' ? order.delivery.spot : order.cafeImage}
+            image={(order.delivery.kind === 'photos' && order.delivery.spot) || order.cafeImage}
             header={
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
                 {/* Until the café accepts there's no ready time yet: it starts at accept. */}

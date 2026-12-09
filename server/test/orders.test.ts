@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
@@ -17,7 +17,9 @@ import {
   type NewOrderInput,
   startDelivery,
 } from '../src/domain/orders.ts';
+import { deleteOrphanPhotos } from '../src/domain/photos.ts';
 import { HttpError } from '../src/errors.ts';
+import { toOrder } from '../src/views.ts';
 import { placeCafesAround } from '../src/routes/cafes.ts';
 import { createTestApp } from './helpers.ts';
 
@@ -200,6 +202,45 @@ test('delivered order deletes its photos', async () => {
 
   assert.equal(delivered.status, 'delivered');
   for (const name of names) assert.equal(existsSync(path.join(deps.uploadsDir, name)), false);
+  // The order forgets them too, so the café's history has no address to open.
+  const shown = toOrder(delivered, 'http://test.local');
+  assert.deepEqual(shown.delivery, { kind: 'photos', selfie: null, spot: null });
+});
+
+test('a declined order forgets its photos as well', async () => {
+  const { deps, userId } = setup();
+  const names = [`${randomUUID()}.jpg`, `${randomUUID()}.jpg`];
+  for (const name of names) writeFileSync(path.join(deps.uploadsDir, name), 'photo');
+
+  const order = await paidOrder(deps, userId, {
+    delivery: { kind: 'photos', selfie: `/uploads/${names[0]}`, spot: `/uploads/${names[1]}` },
+  });
+  const declined = await declineOrder(deps, CAFE, order.id, 'too-busy');
+
+  for (const name of names) assert.equal(existsSync(path.join(deps.uploadsDir, name)), false);
+  assert.equal(declined.delivery.includes('/uploads/'), false);
+});
+
+test('deleteOrphanPhotos removes old unused uploads and keeps the rest', async () => {
+  const { deps, userId } = setup();
+  const [selfie, spot, orphan, fresh] = Array.from({ length: 4 }, () => `${randomUUID()}.jpg`);
+  for (const name of [selfie, spot, orphan, fresh]) {
+    writeFileSync(path.join(deps.uploadsDir, name), 'photo');
+  }
+  // Two hours old, except `fresh`: a customer may be paying for it right now.
+  const old = new Date(deps.now() - 2 * 60 * 60_000);
+  for (const name of [selfie, spot, orphan]) utimesSync(path.join(deps.uploadsDir, name), old, old);
+  await paidOrder(deps, userId, {
+    delivery: { kind: 'photos', selfie: `/uploads/${selfie}`, spot: `/uploads/${spot}` },
+  });
+
+  await deleteOrphanPhotos(deps);
+
+  const exists = (name: string) => existsSync(path.join(deps.uploadsDir, name));
+  assert.equal(exists(selfie), true);
+  assert.equal(exists(spot), true);
+  assert.equal(exists(orphan), false);
+  assert.equal(exists(fresh), true);
 });
 
 test('on-the-way needs preparing first', async () => {

@@ -12,6 +12,7 @@ import { openDb } from './db/open.ts';
 import { SEED_SELLER_PASSWORD } from './db/seed.ts';
 import type { Deps } from './deps.ts';
 import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
+import { deleteOrphanPhotos, forgetEndedPhotos } from './domain/photos.ts';
 import { createFakePayments } from './payments/fake.ts';
 import { createStripePayments } from './payments/stripe.ts';
 import { createHub } from './realtime/hub.ts';
@@ -83,3 +84,13 @@ setInterval(() => {
 
 // Every 20 seconds, a ping on every live connection: the apps reconnect if it stops coming.
 setInterval(() => deps.hub.ping(), 20_000);
+
+// Customer photos: ended orders forget them, and unused uploads older than an hour go.
+forgetEndedPhotos(deps);
+function cleanUploads() {
+  deleteOrphanPhotos(deps).catch((error: unknown) => {
+    console.error('Cleaning up photos failed', error);
+  });
+}
+cleanUploads();
+setInterval(cleanUploads, 60 * 60_000);
