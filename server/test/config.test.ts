@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { configProblems, loadConfig, tunnelProblems } from '../src/config.ts';
+import { configProblems, internetProblems, loadConfig } from '../src/config.ts';
 import { createTestApp, HERE, send } from './helpers.ts';
 
 test('config says fake without a Stripe key', async () => {
@@ -61,14 +61,22 @@ test('production ignores the fixed SMS code and has no test sellers', () => {
 });
 
 test('the tunnel won’t open with the README’s seller password or DEV_ROUTES', () => {
-  assert.match(tunnelProblems(loadConfig({}))[0] ?? '', /1234/);
+  assert.match(internetProblems(loadConfig({}))[0] ?? '', /1234/);
   assert.match(
-    tunnelProblems(loadConfig({ SEED_SELLER_PASSWORD: 'short' }))[0] ?? '',
+    internetProblems(loadConfig({ SEED_SELLER_PASSWORD: 'short' }))[0] ?? '',
     /8 characters/,
   );
   const devRoutes = loadConfig({ SEED_SELLER_PASSWORD: 'a long password', DEV_ROUTES: '1' });
-  assert.match(tunnelProblems(devRoutes)[0] ?? '', /DEV_ROUTES/);
-  assert.deepEqual(tunnelProblems(loadConfig({ SEED_SELLER_PASSWORD: 'a long password' })), []);
+  assert.match(internetProblems(devRoutes)[0] ?? '', /DEV_ROUTES/);
+  assert.deepEqual(internetProblems(loadConfig({ SEED_SELLER_PASSWORD: 'a long password' })), []);
+});
+
+test('a hosted server (ON_INTERNET=1) won’t start with the README’s seller password', () => {
+  assert.match(configProblems(loadConfig({ ON_INTERNET: '1' }))[0] ?? '', /1234/);
+  const safe = loadConfig({ ON_INTERNET: '1', SEED_SELLER_PASSWORD: 'a long password' });
+  assert.deepEqual(configProblems(safe), []);
+  // On the laptop, the Wi-Fi at home is fine with 1234.
+  assert.deepEqual(configProblems(loadConfig({})), []);
 });
 
 test('the tunnel address gets https:// when it has none, and no trailing slash', () => {

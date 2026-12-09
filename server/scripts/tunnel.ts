@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-import { loadConfig, tunnelProblems } from '../src/config.ts';
+import { internetProblems, loadConfig } from '../src/config.ts';
 
 /**
  * Opens the HTTPS tunnel (ngrok) to this server, so phones reach the laptop from anywhere, also
@@ -17,7 +17,7 @@ const { port, tunnelUrl } = config;
 
 // The tunnel puts the server on the internet. Refuse while its settings are only fit for
 // the Wi-Fi at home: anyone with the address could then sign in as a café.
-const problems = tunnelProblems(config);
+const problems = internetProblems(config);
 if (problems.length > 0) {
   console.error('Not opening the tunnel. Anyone with the address could reach this server, and:');
   for (const problem of problems) console.error(`  - ${problem}`);

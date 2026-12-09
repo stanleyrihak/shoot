@@ -7,7 +7,7 @@ export type Config = ReturnType<typeof loadConfig>;
 
 /**
  * The test sellers' password when SEED_SELLER_PASSWORD isn't set. It's in the README for
- * everyone to read, so `npm run tunnel` refuses to put a server with it on the internet.
+ * everyone to read, so a server with it never goes on the internet (internetProblems).
  */
 export const DEFAULT_SEED_SELLER_PASSWORD = '1234';
 
@@ -65,6 +65,11 @@ export function loadConfig(env: Record<string, string | undefined>) {
      * "abc.ngrok-free.dev" and "https://abc.ngrok-free.dev" both work.
      */
     tunnelUrl: withHttps(env.TUNNEL_URL),
+    /**
+     * ON_INTERNET=1: a hosted server anyone can reach (fly.toml sets it). It won't start with
+     * the settings internetProblems lists.
+     */
+    onInternet: env.ON_INTERNET === '1',
   };
 }
 
@@ -73,7 +78,7 @@ export function loadConfig(env: Record<string, string | undefined>) {
  * order must be paid for: with fake payments it would go through without anyone paying.
  */
 export function configProblems(config: Config): string[] {
-  const problems: string[] = [];
+  const problems = config.onInternet ? internetProblems(config) : [];
   if (config.production && !config.stripeSecretKey) {
     problems.push('STRIPE_SECRET_KEY is missing. Production doesn’t run with fake payments.');
   }
@@ -84,22 +89,24 @@ export function configProblems(config: Config): string[] {
 }
 
 /**
- * Why `npm run tunnel` shouldn't put this server on the internet, or an empty list. Through
- * the tunnel anyone who knows the address can reach it, and the address is in the apps.
+ * Why this server shouldn't be on the internet, or an empty list: anyone who knows the address
+ * can reach it, and the address is in the apps. `npm run tunnel` checks before opening the
+ * tunnel; a hosted server (ON_INTERNET=1) doesn't start. Settings go in server/.env.local on a
+ * laptop, and in `fly secrets set` on Fly.
  */
-export function tunnelProblems(config: Config): string[] {
+export function internetProblems(config: Config): string[] {
   const problems: string[] = [];
   const password = config.seedSellerPassword;
   if (password === DEFAULT_SEED_SELLER_PASSWORD) {
     problems.push(
-      'The test sellers use the password 1234, which is in the README. Set SEED_SELLER_PASSWORD in server/.env.local, then restart the server.',
+      'The test sellers use the password 1234, which is in the README. Set SEED_SELLER_PASSWORD, then restart the server.',
     );
   } else if (password !== undefined && password.length < 8) {
     problems.push('SEED_SELLER_PASSWORD is shorter than 8 characters. Use a longer one.');
   }
   if (config.devRoutes) {
     problems.push(
-      'DEV_ROUTES=1 lets anyone move the cafés or sell out items without signing in. Remove it from server/.env.local, then restart the server.',
+      'DEV_ROUTES=1 lets anyone move the cafés or sell out items without signing in. Remove it, then restart the server.',
     );
   }
   return problems;
