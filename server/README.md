@@ -81,7 +81,7 @@ An error has a status code and a body like this. The apps use `error`, people re
 
 ### Photos
 
-`POST /uploads` with the photo's bytes as the body and `Content-Type: image/jpeg` (or `image/png`). Answers 201 `{ url, path }`. Put `path` in the order. Photos are deleted when the order ends.
+`POST /uploads` with the photo's bytes as the body and `Content-Type: image/jpeg` (or `image/png`). Answers 201 `{ url, path }`. Put `path` in the order. When the order ends, the photos are deleted and the order forgets their addresses (`selfie` and `spot` become null). Uploads nothing uses are deleted after an hour.
 
 ### Orders: the customer
 
@@ -153,9 +153,12 @@ pending-payment ──confirm──► received ──accept──► preparing 
 | `POST /seller/orders/:id/decline` `{ reason }` | `declined`. `reason`: `sold-out`, `too-busy`, `closing-soon`, `other`. |
 | `POST /seller/orders/:id/on-my-way` | `on-the-way`. |
 | `POST /seller/orders/:id/delivered` | `delivered`. |
-| `PATCH /seller/cafe` `{ isPaused?, coordinates? }` | The café. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. |
+| `PATCH /seller/cafe` `{ isPaused?, coordinates?, radiusM?, isOpen?, openUntil? }` | The café. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. `radiusM` is 50, 100, 200, 500, 1000 or 2000. `openUntil` is "18:00"; at that time the server closes the café (`isOpen` false) until the seller opens it again. Opening with a time that has passed is 422 `closing_time_passed`. |
 | `GET /seller/menu` | Every item of the café, in menu order, sold-out ones too. |
-| `PATCH /seller/menu-items/:id` `{ soldOut?, priceCents?, description? }` | The item. Another café's item gives 404. |
+| `POST /seller/menu-items` `{ name, priceCents, section, description?, image? }` | A new item, at the end of the menu. `section` is coffee, tea, pastry or lunch. `image` is a path from `POST /seller/uploads`. 201 with the item. |
+| `PATCH /seller/menu-items/:id` `{ soldOut?, priceCents?, description?, name?, section?, image? }` | The item. `image: null` removes the photo. Another café's item gives 404. |
+| `DELETE /seller/menu-items/:id` | Takes the item off the menu (204). Past orders keep their copy. |
+| `POST /seller/uploads` | A menu photo, sent like `POST /uploads`. Answers 201 `{ url, path }`. |
 
 Another café's order gives 404 `order_not_found`.
 
