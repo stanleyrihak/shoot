@@ -52,7 +52,16 @@
           "locationAlwaysAndWhenInUsePermission": "Used to show the customer where you are while you bring their order, also with the screen locked.",
           "isIosBackgroundLocationEnabled": true
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Used to add photos of your café and your menu.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
