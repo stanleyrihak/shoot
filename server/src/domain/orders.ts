@@ -12,7 +12,8 @@ import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { type Coordinates, distanceInMetres } from '../geo.ts';
 import { getCafeRow, getLiveCafeRow } from '../routes/cafes.ts';
-import { type MenuItemRow, type OrderRow, ownPaymentAccount } from '../views.ts';
+import type { MenuItemRow, OrderRow } from '../views.ts';
+import { paymentAccountFor } from './cafe-payments.ts';
 import type { OrderEvent } from './events.ts';
 import { openState } from './hours.ts';
 import { claimPhotos, deletePhoto, deletePhotos, unclaimPhoto } from './photos.ts';
@@ -178,6 +179,12 @@ export async function createOrder(
   if (cafe.is_paused === 1) {
     throw new HttpError(409, 'cafe_paused', `${cafe.name} isn’t taking orders right now.`);
   }
+  // The customer pays the café's own Stripe account. Without one that can take payments yet,
+  // the money would have nowhere to go but Shoot's account, so no orders.
+  const paymentAccount = paymentAccountFor(deps, cafe);
+  if (paymentAccount === null) {
+    throw new HttpError(409, 'cafe_not_ready', `${cafe.name} can’t take payments yet.`);
+  }
 
   // E1: the server decides about range, with the position the phone sent when paying.
   if (cafe.latitude === null || cafe.longitude === null) {
@@ -241,14 +248,11 @@ export async function createOrder(
   }
 
   const subtotalCents = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
-  // A café with its own Stripe account is paid directly. The customer then also pays the
-  // service fee: Stripe's fee and Shoot's, so the café keeps its prices and delivery fee.
-  // The same rule as the customer app's (orderAmounts in @shoot/shared).
-  const paymentAccount = ownPaymentAccount(cafe);
+  // The customer also pays the service fee: Stripe's fee and Shoot's, so the café keeps its
+  // prices and delivery fee. The same rule as the customer app's (orderAmounts in @shoot/shared).
   const { serviceFeeCents: serviceCents, totalCents } = orderAmounts({
     subtotalCents,
     deliveryFeeCents: cafe.delivery_fee_cents,
-    hasServiceFee: paymentAccount !== null,
   });
   if (input.expectedTotalCents !== undefined && input.expectedTotalCents !== totalCents) {
     throw new HttpError(409, 'price_changed', `Prices at ${cafe.name} changed.`, { totalCents });
@@ -262,11 +266,10 @@ export async function createOrder(
   // Every check passed: now reserve. This charges nothing yet.
   let reservation: { paymentId: string; clientSecret: string | null };
   try {
-    reservation = await deps.payments.reserve(
-      totalCents,
-      input.payment.methodId,
-      paymentAccount ? { accountId: paymentAccount, feeCents: SHOOT_FEE_CENTS } : undefined,
-    );
+    reservation = await deps.payments.reserve(totalCents, input.payment.methodId, {
+      accountId: paymentAccount,
+      feeCents: SHOOT_FEE_CENTS,
+    });
   } catch (error) {
     // No order after all: the photos are free again for the next try.
     for (const photo of photos) unclaimPhoto(deps, id, photo.path);

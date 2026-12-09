@@ -90,7 +90,6 @@ export function usePlaceOrder() {
       expectedTotalCents: orderAmounts({
         subtotalCents: cart.subtotalCents,
         deliveryFeeCents: cafe.deliveryFeeCents,
-        hasServiceFee: cafe.hasServiceFee,
       }).totalCents,
     });
   }

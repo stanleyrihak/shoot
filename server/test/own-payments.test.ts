@@ -33,11 +33,6 @@ type Placed = {
 
 test('an order from a café with its own account: service fee on top, paid to the café', async () => {
   const { app, deps, payments, seller, account, customer } = await setup();
-  const cafe = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
-    hasServiceFee: boolean;
-  };
-  assert.equal(cafe.hasServiceFee, true);
-
   const created = await send(app, 'POST', '/orders', CAPPUCCINO, customer);
   assert.equal(created.status, 201);
   const { order, payment } = (await created.json()) as Placed;
@@ -101,17 +96,47 @@ test('the total the app expects must include the service fee', async () => {
   assert.equal(right.status, 201);
 });
 
-test('a test café without its own account: no service fee, paid to Shoot as before', async () => {
+// A filter coffee (€2.50) from a test café that never set up Stripe.
+const FILTER = {
+  ...CAPPUCCINO,
+  cafeId: 'kampuskuppi',
+  lines: [{ itemId: 'kampus-filter', quantity: 1 }],
+  delivery: { kind: 'spot', spotCode: 'shoot-spot:kampus-table-12' },
+};
+
+test('fake payments: a café without an account takes orders on a pretend one', async () => {
   const { app, customer } = await setup();
-  const order = {
-    ...CAPPUCCINO,
-    cafeId: 'kampuskuppi',
-    lines: [{ itemId: 'kampus-filter', quantity: 1 }],
-    delivery: { kind: 'spot', spotCode: 'shoot-spot:kampus-table-12' },
+  const created = await send(app, 'POST', '/orders', FILTER, customer);
+  assert.equal(created.status, 201);
+  const { order, payment } = (await created.json()) as Placed;
+  assert.equal(order.serviceFeeCents, serviceFeeCents(300));
+  assert.equal(order.totalCents, 300 + serviceFeeCents(300));
+  assert.equal(payment.stripeAccountId, 'acct_fake_kampuskuppi');
+});
+
+test('Stripe: only a café whose own account can take payments takes orders', async () => {
+  // A Stripe key in the configuration; the payments themselves stay fake in tests.
+  const { app, deps } = createTestApp({ STRIPE_SECRET_KEY: 'sk_test_only_a_test' });
+  await send(app, 'GET', `/cafes?latitude=${HERE.latitude}&longitude=${HERE.longitude}`);
+  const customer = await signInCustomer(app);
+  const refused = async (order: typeof CAPPUCCINO) => {
+    const response = await send(app, 'POST', '/orders', order, customer);
+    return [response.status, ((await response.json()) as { error?: string }).error];
   };
-  const created = await send(app, 'POST', '/orders', order, customer);
-  const { order: placed, payment } = (await created.json()) as Placed;
-  assert.equal(placed.serviceFeeCents, 0);
-  assert.equal(placed.totalCents, 250 + 50);
-  assert.equal(payment.stripeAccountId, null);
+
+  // No account at all: the money would go to Shoot's account, so no order.
+  assert.deepEqual(await refused(FILTER), [409, 'cafe_not_ready']);
+
+  // An account, but Stripe doesn't let it take payments yet (onboarding not finished).
+  const setAccount = deps.db.prepare(
+    "UPDATE cafes SET stripe_account = 'acct_saari', payments_ready = ? WHERE id = 'saaripaahtimo'",
+  );
+  setAccount.run(0);
+  assert.deepEqual(await refused(CAPPUCCINO), [409, 'cafe_not_ready']);
+
+  setAccount.run(1);
+  const created = await send(app, 'POST', '/orders', CAPPUCCINO, customer);
+  assert.equal(created.status, 201);
+  const { payment } = (await created.json()) as Placed;
+  assert.equal(payment.stripeAccountId, 'acct_saari');
 });

@@ -37,11 +37,10 @@ export default function PaymentScreen() {
     return <Redirect href="/checkout/spot" />;
   }
 
-  // The same rule as the server's: a café that takes its own payments adds the service fee.
+  // The same rule as the server's, service fee included.
   const amounts = orderAmounts({
     subtotalCents: cart.subtotalCents,
     deliveryFeeCents: cafe?.deliveryFeeCents ?? 0,
-    hasServiceFee: cafe?.hasServiceFee ?? false,
   });
   const total = amounts.totalCents;
   // Closing Stripe's sheet isn't a failure, so it never shows a message (see onError below).

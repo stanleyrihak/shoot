@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { orderAmounts } from '@shoot/shared';
+
 import { createTestApp, HERE, send, signInCustomer, signInSeller } from './helpers.ts';
 
 const NEW_ORDER = {
@@ -61,7 +63,10 @@ test('a café sets its delivery fee: new orders pay it, placed orders keep their
     order: { deliveryFeeCents: number; subtotalCents: number; totalCents: number };
   };
   assert.equal(order.deliveryFeeCents, 80);
-  assert.equal(order.totalCents, order.subtotalCents + 80);
+  assert.equal(
+    order.totalCents,
+    orderAmounts({ subtotalCents: order.subtotalCents, deliveryFeeCents: 80 }).totalCents,
+  );
   const old = (await (
     await send(app, 'GET', `/orders/${placed.id}`, undefined, customer)
   ).json()) as {
@@ -263,23 +268,24 @@ test('an order with an out-of-date expected total is 409 price_changed', async (
     seller,
   );
 
-  const fee = 50;
+  const total = (priceCents: number) =>
+    orderAmounts({ subtotalCents: priceCents, deliveryFeeCents: 50 }).totalCents;
   const stale = await send(
     app,
     'POST',
     '/orders',
-    { ...NEW_ORDER, expectedTotalCents: oldPrice + fee },
+    { ...NEW_ORDER, expectedTotalCents: total(oldPrice) },
     customer,
   );
   assert.equal(stale.status, 409);
   const body = (await stale.json()) as { error: string; totalCents: number };
-  assert.deepEqual([body.error, body.totalCents], ['price_changed', oldPrice + 70 + fee]);
+  assert.deepEqual([body.error, body.totalCents], ['price_changed', total(oldPrice + 70)]);
 
   const fresh = await send(
     app,
     'POST',
     '/orders',
-    { ...NEW_ORDER, expectedTotalCents: oldPrice + 70 + fee },
+    { ...NEW_ORDER, expectedTotalCents: total(oldPrice + 70) },
     customer,
   );
   assert.equal(fresh.status, 201);

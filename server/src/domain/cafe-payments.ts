@@ -2,6 +2,19 @@ import type { Deps } from '../deps.ts';
 import type { CafeRow } from '../views.ts';
 
 /**
+ * The Stripe account an order from this café is paid on: the café's own, once Stripe lets it
+ * take payments. Null when it can't yet: then the café takes no orders, because the money
+ * would otherwise go to Shoot's account instead of the café's.
+ *
+ * With fake payments (no Stripe key) every café can, on a pretend account: development and
+ * the tests work without setting up Stripe, the service fee included.
+ */
+export function paymentAccountFor(deps: Deps, cafe: CafeRow): string | null {
+  if (!deps.config.stripeSecretKey) return cafe.stripe_account ?? `acct_fake_${cafe.id}`;
+  return cafe.stripe_account && cafe.payments_ready === 1 ? cafe.stripe_account : null;
+}
+
+/**
  * Asks Stripe whether the café's own account can take card payments, and remembers the answer
  * in `payments_ready` (what /seller/me's checklist shows). False before the café has an
  * account. Stripe can change its mind, for example when it needs a new document, so this asks

@@ -180,7 +180,6 @@ export default function CartScreen() {
           {...orderAmounts({
             subtotalCents: cart.subtotalCents,
             deliveryFeeCents: cafe?.deliveryFeeCents ?? 0,
-            hasServiceFee: cafe?.hasServiceFee ?? false,
           })}
         />
         <Button onPress={goToCheckout} loading={checking}>

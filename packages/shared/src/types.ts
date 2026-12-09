@@ -35,11 +35,6 @@ export type Cafe = {
   isPaused: boolean;
   /** For the Call button: "+358 40 123 4501". */
   phone: string;
-  /**
-   * Orders add the service fee (serviceFeeCents in price.ts): the café takes its own payments.
-   * False for the test cafés, whose orders are paid to Shoot.
-   */
-  hasServiceFee: boolean;
   /** `draft` while a café that signed up sets up (only its seller sees it), then `live`. */
   status: 'draft' | 'live';
   /** Null for a café without hours (the test cafés): it's open while `isOpen` says so. */

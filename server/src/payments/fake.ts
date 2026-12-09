@@ -38,8 +38,8 @@ export function createFakePayments() {
       methods.set(paymentId, methodId);
       reservations.set(paymentId, {
         amountCents,
-        accountId: onAccount?.accountId ?? null,
-        feeCents: onAccount?.feeCents ?? 0,
+        accountId: onAccount.accountId,
+        feeCents: onAccount.feeCents,
       });
       return { paymentId, clientSecret: null };
     },

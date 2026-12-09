@@ -21,30 +21,19 @@ export function createStripePayments(secretKey: string): Payments {
 
   return {
     async reserve(amountCents, _methodId, onAccount) {
-      const intent = onAccount
-        ? await stripe.paymentIntents.create(
-            {
-              amount: amountCents,
-              currency: 'eur',
-              capture_method: 'manual',
-              application_fee_amount: onAccount.feeCents,
-              // The café runs its own Stripe account and could switch on pay-later methods
-              // (Klarna) there, which don't fit a reservation the café takes minutes later.
-              // So cards only here, Apple Pay and Google Pay included: they pay with a card.
-              allowed_payment_method_types: ['card'],
-            },
-            on(onAccount.accountId),
-          )
-        : await stripe.paymentIntents.create({
-            amount: amountCents,
-            currency: 'eur',
-            capture_method: 'manual',
-            // Which methods the sheet offers is set in Stripe's dashboard (Settings → Payment
-            // methods). For Shoot: cards only (Google Pay on Android is a card too). Pay-later
-            // and app-redirect methods (Klarna, Satispay) behave differently with a reservation
-            // the café takes later.
-            automatic_payment_methods: { enabled: true },
-          });
+      const intent = await stripe.paymentIntents.create(
+        {
+          amount: amountCents,
+          currency: 'eur',
+          capture_method: 'manual',
+          application_fee_amount: onAccount.feeCents,
+          // The café runs its own Stripe account and could switch on pay-later methods
+          // (Klarna) there, which don't fit a reservation the café takes minutes later.
+          // So cards only here, Apple Pay and Google Pay included: they pay with a card.
+          allowed_payment_method_types: ['card'],
+        },
+        on(onAccount.accountId),
+      );
       return { paymentId: intent.id, clientSecret: intent.client_secret };
     },
     async isReserved(paymentId, accountId) {
