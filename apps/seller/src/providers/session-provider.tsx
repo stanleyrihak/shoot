@@ -11,6 +11,8 @@ type SessionValue = {
   /** The seller and their café, once loaded. */
   seller: api.Seller | undefined;
   signIn: (email: string, password: string) => Promise<void>;
+  /** A new café, with an invite code from Shoot. Signs its owner in. */
+  signUp: (input: api.SignUpInput) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -53,11 +55,19 @@ export function SessionProvider({ children }: PropsWithChildren) {
     [queryClient],
   );
 
-  async function signIn(email: string, password: string) {
-    const { token, seller } = await api.signIn(email, password);
+  /** Keeps the token, and shows the tabs at once with the seller the server sent. */
+  function startSession({ token, seller }: { token: string; seller: api.Seller }) {
     setToken(token);
     queryClient.setQueryData(['seller-me'], seller);
     setSignedIn(true);
+  }
+
+  async function signIn(email: string, password: string) {
+    startSession(await api.signIn(email, password));
+  }
+
+  async function signUp(input: api.SignUpInput) {
+    startSession(await api.signUp(input));
   }
 
   async function signOut() {
@@ -68,7 +78,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }
 
   return (
-    <SessionContext.Provider value={{ signedIn, seller: me.data, signIn, signOut }}>
+    <SessionContext.Provider value={{ signedIn, seller: me.data, signIn, signUp, signOut }}>
       {children}
     </SessionContext.Provider>
   );

@@ -1,10 +1,14 @@
 import { Button, FormScreen, TextField, ThemedText, Wordmark } from '@shoot/ui';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { useSession } from '@/providers/session-provider';
 
-/** Sellers sign in with the account the café was given. There's no sign-up in this app. */
+/**
+ * Sellers sign in with their email and password. A new café signs up first, with the invite
+ * code from Shoot (sign-up.tsx).
+ */
 export default function SignInScreen() {
   const { signIn } = useSession();
   const [email, setEmail] = useState('');
@@ -32,9 +36,14 @@ export default function SignInScreen() {
       title="Sign in to your café"
       lede="Use the email and password your café was given."
       footer={
-        <Button onPress={submit} disabled={!canSubmit} loading={busy}>
-          {'Sign in'}
-        </Button>
+        <>
+          <Button onPress={submit} disabled={!canSubmit} loading={busy}>
+            {'Sign in'}
+          </Button>
+          <Button variant="text" onPress={() => router.push('/sign-up')} disabled={busy}>
+            {'New café? Sign up with an invite code'}
+          </Button>
+        </>
       }
     >
       <View style={{ marginTop: 24, gap: 16 }}>
