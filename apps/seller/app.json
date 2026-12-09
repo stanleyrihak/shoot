@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/app-icon.png",
-      "bundleIdentifier": "com.stanleyr.shootseller",
+      "bundleIdentifier": "com.sebav.shoot.seller",
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -77,9 +77,9 @@
         }
       },
       "eas": {
-        "projectId": "3946ea9c-8273-4bb8-83f8-6f23cd525871"
+        "projectId": "20e6787c-cf03-45ab-91e1-ddbb1cfbbcec"
       }
     },
-    "owner": "stanley_r"
+    "owner": "sebav"
   }
 }

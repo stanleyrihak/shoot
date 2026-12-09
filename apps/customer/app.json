@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/app-icon.png",
-      "bundleIdentifier": "com.stanley-r.location-based-app",
+      "bundleIdentifier": "com.sebav.shoot",
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -69,7 +69,7 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "owner": "stanley_r",
+    "owner": "sebav",
     "extra": {
       "router": {
         "asyncRoutes": {
@@ -77,7 +77,7 @@
         }
       },
       "eas": {
-        "projectId": "4052bedc-1262-4ad3-a387-e276686fd217"
+        "projectId": "ed3ecc32-f27c-4a8c-8ce1-3d8c1c7a7a1b"
       }
     }
   }
