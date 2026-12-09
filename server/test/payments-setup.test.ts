@@ -47,6 +47,20 @@ test('Stripe’s form sends the browser back to the seller app', async () => {
   assert.match(await expired.text(), /shootseller:\/\/payments\?state=expired/);
 });
 
+test('the page goes back to the app’s own address, Expo Go’s too, but nowhere else', async () => {
+  const { app } = createTestApp();
+  const expoGo = encodeURIComponent('exp://192.168.0.101:8081/--/payments');
+  const toExpoGo = await send(app, 'GET', `/stripe/onboarding/return?to=${expoGo}`);
+  assert.match(await toExpoGo.text(), /exp:\/\/192\.168\.0\.101:8081\/--\/payments\?state=done/);
+
+  const elsewhere = encodeURIComponent('https://evil.example/login');
+  const refused = await (
+    await send(app, 'GET', `/stripe/onboarding/return?to=${elsewhere}`)
+  ).text();
+  assert.doesNotMatch(refused, /evil/);
+  assert.match(refused, /shootseller:\/\/payments\?state=done/);
+});
+
 test('only a signed-in seller can set up payments', async () => {
   const { app } = createTestApp();
   assert.equal((await send(app, 'POST', '/seller/payments/onboarding')).status, 401);
