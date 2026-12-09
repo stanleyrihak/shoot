@@ -5,13 +5,17 @@ import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CafePhotos } from '@/components/cafe-photos';
+import { GoLiveCard } from '@/components/go-live-card';
 import { PaymentsCard } from '@/components/payments-card';
 import { useUpdateCafe } from '@/data/use-update-cafe';
 import { useSession } from '@/providers/session-provider';
 
 const GUTTER = 24;
 
-/** The café: its details, hours and photos, pause orders, move the stand, who's signed in. */
+/**
+ * The café: what's left before going live (a café that just signed up), its details, hours,
+ * photos and payments, pause orders, move the stand, who's signed in.
+ */
 export default function StandScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -35,6 +39,9 @@ export default function StandScreen() {
         <ThemedText type="headlineLarge" accessibilityRole="header">
           {'Stand'}
         </ThemedText>
+
+        {/* A café that signed up: what's left before customers see it. */}
+        {seller && cafe?.status === 'draft' && <GoLiveCard seller={seller} />}
 
         <View style={{ gap: 4 }}>
           <ThemedText type="title" weight="bold">
