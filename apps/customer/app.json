@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/app-icon.png",
-      "bundleIdentifier": "com.stanley-r.location-based-app"
+      "bundleIdentifier": "com.stanley-r.location-based-app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.stanleyr.shoot",

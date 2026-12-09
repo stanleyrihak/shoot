@@ -20,6 +20,16 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://abby-palaeological-hushfully.ngrok-free.dev"
       }
+    },
+    "testflight": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://abby-palaeological-hushfully.ngrok-free.dev"
+      }
     }
+  },
+  "submit": {
+    "testflight": {}
   }
 }
