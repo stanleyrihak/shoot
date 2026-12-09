@@ -6,7 +6,7 @@ The backend for the customer app and the seller app: accounts, cafés and menus,
 
 ```bash
 npm run dev -w @shoot/server     # from the repo root; restarts when you save a file
-npm run reset -w @shoot/server   # deletes the database and photos (needed after a table changes)
+npm run reset -w @shoot/server   # deletes the database and photos (needed after an existing column changes)
 npm run check -w @shoot/server   # types, formatting and tests
 npm run format:fix -w @shoot/server  # formats the code with Prettier
 ```
@@ -34,6 +34,7 @@ Put them in `server/.env.local` (git ignores it) or on the command line.
 - **Customer.** Any phone number, code `123456`.
 - **Seller.** `seller@shoot.com` (Casablanca), `seller2@shoot.com` (BlueBell), `seller3@shoot.com` (SantaMonica). Password: `SEED_SELLER_PASSWORD`, or `1234` without it. The terminal prints it when the server starts.
 - **More sellers.** `npm run create-seller -w @shoot/server -- --cafe saaripaahtimo --email anna@example.com --name Anna --password 'a long password'`
+- **A new café.** `npm run create-invite -w @shoot/server` prints an invite code (add `-- --days 30` for longer than 14 days). The café's owner signs up with it in the seller app, sets up the café, and goes live.
 
 ### Test data
 
@@ -46,6 +47,7 @@ The first time anyone asks for cafés, the three test cafés are placed around t
 - `src/app.ts` builds the API from `Deps` (database, payments, live connections, clock). `src/main.ts` passes the real ones; tests pass fakes and run without a network.
 - `src/domain/orders.ts` has every order rule. Routes only check who is asking and call it.
 - `src/routes/` has one file per area. `src/payments/` and `src/realtime/` have the side effects.
+- `src/db/schema.ts` has the tables. A new table goes in `SCHEMA`; a new column of an existing table goes in `ADDED_COLUMNS`, and the server adds it to existing databases on start. Only changing an existing column needs `npm run reset`.
 - `test/` runs with Node's built-in test runner.
 
 ## API
@@ -66,20 +68,22 @@ An error has a status code and a body like this. The apps use `error`, people re
 |---|---|
 | `POST /auth/code` `{ phone }` | 204. Texts a code (here: always `123456`). `phone` like `+358401234567`. Error: 429 `too_many_codes` after 5 codes in an hour. |
 | `POST /auth/verify` `{ phone, code }` | `{ token, user }`. Creates the account the first time. Errors: `wrong_code`, `code_expired` (also after 5 wrong tries), 429 `too_many_attempts` after 10 wrong tries in an hour, whatever the number of codes. |
-
-The limits count per phone number for an hour, and a successful sign-in starts a fresh hour. A 429 has `retryAfterS`, the seconds to wait.
 | `POST /auth/sign-out` | 204. |
 | `GET /me` | `{ id, phone, createdAt }` |
 | `POST /me/phone` `{ phone, code }` | The user with the new number. Send `/auth/code` to the new number first. Error: `phone_taken`. |
 | `DELETE /me` | 204. Deletes the account. Its orders stay, without the user. |
+
+The limits count per phone number for an hour, and a successful sign-in starts a fresh hour. A 429 has `retryAfterS`, the seconds to wait.
 
 ### Cafés (no sign-in needed)
 
 | Request | Answer |
 |---|---|
 | `GET /config` | `{ payments: 'stripe' \| 'fake', stripePublishableKey }`. No sign-in. The key comes from `STRIPE_PUBLISHABLE_KEY`; null without Stripe or when it's missing. |
-| `GET /cafes?latitude=&longitude=` | Cafés: `id, name, image, coverImage, coordinates, radiusM, openUntil, isOpen, isPaused, readyInMin, deliveryFeeCents, categories, phone` |
+| `GET /cafes?latitude=&longitude=` | Live cafés: `id, name, image, coverImage, coordinates, radiusM, openUntil, isOpen, openingHours, isPaused, readyInMin, deliveryFeeCents, categories, phone, status` |
 | `GET /cafes/:id` | One café. |
+
+`isOpen` comes from the café's `openingHours` (`{ mon: { opens: "07:30", closes: "18:00" } | null, …, sun }`), in the café's time zone, so the phone's clock doesn't matter. `openUntil` is today's closing time while the café is open, and `""` when it's closed. The test cafés have no opening hours (`null`) and are always open. A café that is still setting up (`status: "draft"`) isn't listed and is 404 everywhere a customer looks.
 | `GET /cafes/:id/menu` | Items: `id, cafeId, name, description, priceCents, image?, section, soldOut` |
 | `GET /menu-items?cafeIds=a,b` | Items of several cafés, for search. |
 | `GET /cafes/:id/spot?code=` | `{ id, cafeId, label, code }`, or 404 `not_a_spot`. |
@@ -160,11 +164,27 @@ pending-payment ──confirm──► received ──accept──► preparing 
 | `POST /seller/orders/:id/decline` `{ reason }` | `declined`. `reason`: `sold-out`, `too-busy`, `closing-soon`, `other`. |
 | `POST /seller/orders/:id/on-my-way` | `on-the-way`. |
 | `POST /seller/orders/:id/delivered` | `delivered`. |
-| `PATCH /seller/cafe` `{ isPaused?, coordinates? }` | The café. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. |
-| `GET /seller/menu` | Every item of the café, in menu order, sold-out ones too. |
-| `PATCH /seller/menu-items/:id` `{ soldOut?, priceCents?, description? }` | The item. Another café's item gives 404. |
 
 Another café's order gives 404 `order_not_found`.
+
+### Cafés: signing up and setting up (seller)
+
+A new café gets an invite code from Shoot (`npm run create-invite`). It signs up as a draft, which customers don't see, fills in its profile and menu, and goes live.
+
+| Request | Answer |
+|---|---|
+| `POST /seller/auth/sign-up` `{ code, email, password, name, cafeName }` | 201 `{ token, seller }`, signed in. Creates the café as a draft and its owner's account. The code works once, in upper or lower case, with or without the dash. Errors: 400 `invalid_invite` (unknown, used or expired), 409 `email_taken`, 400 for a password under 8 characters. |
+| `GET /seller/me` | The seller with their café, and `missingToGoLive`: what a draft café still needs (`phone`, `location`, `image`, `cover`, `openingHours`, `menu`). Empty once live. |
+| `PATCH /seller/cafe` `{ name?, phone?, readyInMin?, radiusM?, categories?, openingHours?, isPaused?, coordinates? }` | The café. Only the fields sent change, and a bad field changes nothing. `radiusM`: 20 to 500. `categories`: some of `coffee`, `pastry`, `lunch`. `coordinates` is "Sell from here": the new selling point. 409 `cafe_busy` while an order is received, preparing or on the way. |
+| `POST /seller/cafe/photos/image`, `POST /seller/cafe/photos/cover` | The café with its new photo: the photo's bytes as the body, like `POST /uploads`. |
+| `POST /seller/cafe/publish` | The café, now `live`. 409 `not_ready` with `missing` while something is missing. |
+| `GET /seller/menu` | Every item of the café, in menu order, sold-out ones too. |
+| `POST /seller/menu-items` `{ name, priceCents, section, description? }` | 201, the new item, at the end of the menu. `section`: `coffee`, `tea`, `pastry`, `lunch`. |
+| `PATCH /seller/menu-items/:id` `{ soldOut?, name?, priceCents?, description?, section? }` | The item. Orders already placed keep their name and price. |
+| `POST /seller/menu-items/:id/photo` | The item with its new photo. |
+| `DELETE /seller/menu-items/:id` | 204. Off the menu for good; past orders keep their copy, and a cart that still has it gets 409 `sold_out`. |
+
+Another café's item gives 404 `item_not_found`. Café and menu photos are served from `/media/…`, are public, and stay when replaced, because past orders still show them.
 
 ### Live updates
 
@@ -208,5 +228,7 @@ Only with `DEV_ROUTES=1`, never in production. They need no sign-in, so anyone w
 ## Not built yet
 
 - Real SMS (an SMS service) and real money (Stripe live mode).
+- Payouts to cafés (Stripe Connect): every payment still goes to the one Stripe account in `server/.env.local`.
+- Staff roles: everyone signed in for a café can change its profile and menu.
 - Photo privacy beyond random names: anyone with a photo's URL can open it until the order ends.
 - HTTPS. Phones allow plain HTTP to a computer on the same Wi-Fi during development only.
