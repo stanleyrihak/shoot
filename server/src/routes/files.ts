@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 
-import { requireUser } from '../auth/sessions.ts';
+import { requireSeller, requireUser } from '../auth/sessions.ts';
 import type { Deps } from '../deps.ts';
 import { HttpError } from '../errors.ts';
 import { originOf } from '../request.ts';
@@ -50,42 +50,51 @@ export function fileRoutes(deps: Deps) {
     });
   });
 
+  const limit = bodyLimit({
+    maxSize: MAX_UPLOAD_BYTES,
+    onError: () => {
+      throw new HttpError(413, 'too_large', 'The photo is larger than 10 MB.');
+    },
+  });
+
   /**
-   * Uploads one photo (the 2.4 selfie or spot photo), sent as the raw request body with
-   * Content-Type image/jpeg. Returns its URL and path; the app puts the path in the order.
-   *
-   * The file name is a random UUID, so nobody can guess another user's photo address.
+   * Saves one photo, sent as the raw request body with Content-Type image/jpeg. Returns its
+   * URL and path. The file name is a random UUID, so nobody can guess another photo's address.
+   */
+  async function savePhoto(c: Context) {
+    const type = c.req.header('content-type') ?? '';
+    const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
+    // The app's dev-only sample selfie is an SVG drawing. SVG can carry scripts, so a real
+    // server would never accept it from users; here it's allowed only outside production.
+    if (deps.config.devRoutes) extensions['image/svg+xml'] = '.svg';
+    const extension = extensions[type];
+    if (!extension) {
+      throw new HttpError(415, 'unsupported_type', 'Send a JPEG or PNG photo.');
+    }
+    const body = new Uint8Array(await c.req.arrayBuffer());
+    if (body.length === 0) {
+      throw new HttpError(400, 'empty_upload', 'The photo is empty.');
+    }
+
+    const name = `${randomUUID()}${extension}`;
+    await writeFile(path.join(deps.uploadsDir, name), body);
+    return c.json({ url: `${originOf(c)}/uploads/${name}`, path: `/uploads/${name}` }, 201);
+  }
+
+  /**
+   * A customer's photo (the 2.4 selfie or spot photo); the app puts the path in the order.
    * The order deletes its photos when it ends.
    */
-  app.post(
-    '/uploads',
-    bodyLimit({
-      maxSize: MAX_UPLOAD_BYTES,
-      onError: () => {
-        throw new HttpError(413, 'too_large', 'The photo is larger than 10 MB.');
-      },
-    }),
-    async (c) => {
-      requireUser(c, deps);
-      const type = c.req.header('content-type') ?? '';
-      const extensions: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png' };
-      // The app's dev-only sample selfie is an SVG drawing. SVG can carry scripts, so a real
-      // server would never accept it from users; here it's allowed only outside production.
-      if (deps.config.devRoutes) extensions['image/svg+xml'] = '.svg';
-      const extension = extensions[type];
-      if (!extension) {
-        throw new HttpError(415, 'unsupported_type', 'Send a JPEG or PNG photo.');
-      }
-      const body = new Uint8Array(await c.req.arrayBuffer());
-      if (body.length === 0) {
-        throw new HttpError(400, 'empty_upload', 'The photo is empty.');
-      }
+  app.post('/uploads', limit, (c) => {
+    requireUser(c, deps);
+    return savePhoto(c);
+  });
 
-      const name = `${randomUUID()}${extension}`;
-      await writeFile(path.join(deps.uploadsDir, name), body);
-      return c.json({ url: `${originOf(c)}/uploads/${name}`, path: `/uploads/${name}` }, 201);
-    },
-  );
+  /** A seller's menu photo; the app puts the path in the menu item. */
+  app.post('/seller/uploads', limit, (c) => {
+    requireSeller(c, deps);
+    return savePhoto(c);
+  });
 
   app.get('/uploads/:name', async (c) => {
     const { body, type } = await serveFrom(deps.uploadsDir, c.req.param('name'));

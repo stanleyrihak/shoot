@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { closeAtClosingTime } from '../src/domain/opening.ts';
 import { createTestApp, HERE, send, signInCustomer, signInSeller } from './helpers.ts';
 
 const NEW_ORDER = {
@@ -140,4 +141,136 @@ test('deleting the account removes the number from the café’s copy of its ord
     customerPhone: string;
   }[];
   assert.equal(queue.find((o) => o.id === order.id)?.customerPhone, '');
+});
+
+test('the delivery radius is one of the choices, and range follows it', async () => {
+  const { app, customer, seller } = await setup();
+  const odd = await send(app, 'PATCH', '/seller/cafe', { radiusM: 150 }, seller);
+  assert.equal(odd.status, 400);
+
+  // The test café is 45m away: a 50m radius still reaches, then the stand moves ~1km off.
+  const set = await send(app, 'PATCH', '/seller/cafe', { radiusM: 2000 }, seller);
+  assert.equal(((await set.json()) as { radiusM: number }).radiusM, 2000);
+  await send(app, 'PATCH', '/seller/cafe', { coordinates: FAR }, seller);
+  const created = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  assert.equal(created.status, 201);
+});
+
+test('closing and opening the café, with a closing time', async () => {
+  const { app, deps, customer, seller } = await setup();
+  const closed = await send(app, 'PATCH', '/seller/cafe', { isOpen: false }, seller);
+  assert.equal(((await closed.json()) as { isOpen: boolean }).isOpen, false);
+  const refused = await send(app, 'POST', '/orders', NEW_ORDER, customer);
+  assert.equal(((await refused.json()) as { error: string }).error, 'cafe_closed');
+
+  // Opening needs a closing time later than now.
+  const now = new Date(deps.now());
+  const earlier = `${String(now.getHours() - 1).padStart(2, '0')}:00`;
+  const later = `${String(now.getHours() + 1).padStart(2, '0')}:00`;
+  const tooLate = await send(
+    app,
+    'PATCH',
+    '/seller/cafe',
+    { isOpen: true, openUntil: earlier },
+    seller,
+  );
+  assert.equal(((await tooLate.json()) as { error: string }).error, 'closing_time_passed');
+  const opened = await send(
+    app,
+    'PATCH',
+    '/seller/cafe',
+    { isOpen: true, openUntil: later },
+    seller,
+  );
+  assert.deepEqual(
+    await opened.json().then((cafe) => {
+      const { isOpen, openUntil } = cafe as { isOpen: boolean; openUntil: string };
+      return { isOpen, openUntil };
+    }),
+    { isOpen: true, openUntil: later },
+  );
+});
+
+test('the café closes by itself at its closing time', async () => {
+  const { app, deps, clock, seller } = await setup();
+  const now = new Date(deps.now());
+  const later = `${String(now.getHours() + 1).padStart(2, '0')}:00`;
+  await send(app, 'PATCH', '/seller/cafe', { isOpen: true, openUntil: later }, seller);
+
+  closeAtClosingTime(deps);
+  const before = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
+    isOpen: boolean;
+  };
+  assert.equal(before.isOpen, true);
+
+  clock.advance(2 * 60 * 60_000);
+  closeAtClosingTime(deps);
+  const after = (await (await send(app, 'GET', '/cafes/saaripaahtimo')).json()) as {
+    isOpen: boolean;
+  };
+  assert.equal(after.isOpen, false);
+});
+
+test('a seller adds, edits and deletes a menu item', async () => {
+  const { app, seller } = await setup();
+  const created = await send(
+    app,
+    'POST',
+    '/seller/menu-items',
+    { name: 'Flat white', priceCents: 390, description: 'Double shot', section: 'coffee' },
+    seller,
+  );
+  assert.equal(created.status, 201);
+  const item = (await created.json()) as { id: string; name: string; soldOut: boolean };
+  assert.equal(item.name, 'Flat white');
+  assert.equal(item.soldOut, false);
+
+  const bad = await send(
+    app,
+    'POST',
+    '/seller/menu-items',
+    { name: 'X', priceCents: 1, section: 'beer' },
+    seller,
+  );
+  assert.equal(bad.status, 400);
+
+  const edited = await send(
+    app,
+    'PATCH',
+    `/seller/menu-items/${item.id}`,
+    { name: 'Flat white (oat)', section: 'tea' },
+    seller,
+  );
+  assert.deepEqual(
+    await edited.json().then((body) => {
+      const { name, section } = body as { name: string; section: string };
+      return { name, section };
+    }),
+    { name: 'Flat white (oat)', section: 'tea' },
+  );
+
+  const deleted = await send(app, 'DELETE', `/seller/menu-items/${item.id}`, undefined, seller);
+  assert.equal(deleted.status, 204);
+  const menu = (await (await send(app, 'GET', '/seller/menu', undefined, seller)).json()) as {
+    id: string;
+  }[];
+  assert.equal(
+    menu.some((entry) => entry.id === item.id),
+    false,
+  );
+});
+
+test('another café can’t delete your item', async () => {
+  const { app, seller } = await setup();
+  const other = await signInSeller(app, 'seller2@shoot.com');
+  const created = await send(
+    app,
+    'POST',
+    '/seller/menu-items',
+    { name: 'Mocha', priceCents: 420, section: 'coffee' },
+    seller,
+  );
+  const { id } = (await created.json()) as { id: string };
+  const refused = await send(app, 'DELETE', `/seller/menu-items/${id}`, undefined, other);
+  assert.equal(refused.status, 404);
 });

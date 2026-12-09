@@ -4,6 +4,7 @@
 // full file names.
 export * from './api-client.ts';
 export * from './dev-host.ts';
+export * from './cafe.ts';
 export * from './format.ts';
 export * from './geo.ts';
 export * from './live.ts';

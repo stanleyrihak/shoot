@@ -180,10 +180,15 @@ export async function createOrder(
     distanceInMetres(input.coordinates, { latitude: cafe.latitude, longitude: cafe.longitude }),
   );
   if (distanceM > cafe.radius_m) {
-    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
-      distanceM,
-      radiusM: cafe.radius_m,
-    });
+    throw new HttpError(
+      422,
+      'out_of_range',
+      `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`,
+      {
+        distanceM,
+        radiusM: cafe.radius_m,
+      },
+    );
   }
 
   // E6: every item must be on this café's menu and not sold out.
@@ -305,10 +310,15 @@ export async function confirmPayment(deps: Deps, userId: string, orderId: string
     if (distanceM > cafe.radius_m) {
       await release(deps, order);
       await move(deps, order, 'abandoned', 'abandoned');
-      throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
-        distanceM,
-        radiusM: cafe.radius_m,
-      });
+      throw new HttpError(
+        422,
+        'out_of_range',
+        `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`,
+        {
+          distanceM,
+          radiusM: cafe.radius_m,
+        },
+      );
     }
   }
   return move(deps, order, 'received', 'received', {
@@ -464,10 +474,15 @@ export async function updateSpot(
     }),
   );
   if (distanceM > cafe.radius_m) {
-    throw new HttpError(422, 'out_of_range', `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`, {
-      distanceM,
-      radiusM: cafe.radius_m,
-    });
+    throw new HttpError(
+      422,
+      'out_of_range',
+      `${cafe.name} delivers within ${formatDistance(cafe.radius_m)}.`,
+      {
+        distanceM,
+        radiusM: cafe.radius_m,
+      },
+    );
   }
 
   const old = JSON.parse(order.delivery) as { kind: string; selfie?: string; spot?: string };

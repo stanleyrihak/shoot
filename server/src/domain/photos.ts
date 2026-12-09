@@ -52,15 +52,29 @@ export function forgetEndedPhotos(deps: Deps) {
 const ORPHAN_AFTER_MS = 60 * 60_000;
 
 /**
- * Deletes uploads that no running order uses and that are older than an hour: photos taken
- * by a customer who then never ordered, or left by an order that ended while the server
- * was down. Runs when the server starts and then every hour.
+ * Deletes uploads nothing uses any more and that are older than an hour: photos taken by a
+ * customer who then never ordered, left by an order that ended while the server was down,
+ * or of a menu item that was deleted or got a new photo. Runs at the start, then hourly.
  */
 export async function deleteOrphanPhotos(deps: Deps) {
   const used = new Set<string>();
-  const rows = deps.db
-    .prepare(`SELECT delivery FROM orders WHERE ended_at IS NULL`)
-    .all() as { delivery: string }[];
+  // Menu photos live in the same folder. They stay while an item, or an order that had the
+  // item (orders keep a copy of their lines), still shows them.
+  const menu = deps.db
+    .prepare(`SELECT image FROM menu_items WHERE image LIKE '/uploads/%'`)
+    .all() as { image: string }[];
+  for (const row of menu) used.add(path.basename(row.image));
+  const ordered = deps.db
+    .prepare(`SELECT lines FROM orders WHERE lines LIKE '%/uploads/%'`)
+    .all() as { lines: string }[];
+  for (const row of ordered) {
+    for (const line of JSON.parse(row.lines) as { image?: string }[]) {
+      if (line.image) used.add(path.basename(line.image));
+    }
+  }
+  const rows = deps.db.prepare(`SELECT delivery FROM orders WHERE ended_at IS NULL`).all() as {
+    delivery: string;
+  }[];
   for (const row of rows) {
     const delivery = JSON.parse(row.delivery) as PhotoDelivery;
     for (const photo of [delivery.selfie, delivery.spot]) {

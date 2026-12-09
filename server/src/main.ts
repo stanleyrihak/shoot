@@ -11,6 +11,7 @@ import { loadConfig } from './config.ts';
 import { openDb } from './db/open.ts';
 import { SEED_SELLER_PASSWORD } from './db/seed.ts';
 import type { Deps } from './deps.ts';
+import { closeAtClosingTime } from './domain/opening.ts';
 import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
 import { deleteOrphanPhotos, forgetEndedPhotos } from './domain/photos.ts';
 import { createFakePayments } from './payments/fake.ts';
@@ -62,22 +63,31 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
     console.log(`  from your phone: http://${address}:${config.port}`);
   }
   console.log(`  SMS code: ${config.fixedSmsCode || 'random, printed when sent'}`);
-  console.log(`  payments: ${config.stripeSecretKey ? 'Stripe' : 'fake (every payment goes through)'}`);
+  console.log(
+    `  payments: ${config.stripeSecretKey ? 'Stripe' : 'fake (every payment goes through)'}`,
+  );
   if (config.stripeSecretKey && !config.stripePublishableKey) {
     console.log('  ! STRIPE_PUBLISHABLE_KEY is missing: the app can’t show the payment sheet.');
   }
   if (config.devRoutes) {
-    console.log(`  seller sign-in: seller@shoot.com / ${SEED_SELLER_PASSWORD} (also seller2@, seller3@)`);
+    console.log(
+      `  seller sign-in: seller@shoot.com / ${SEED_SELLER_PASSWORD} (also seller2@, seller3@)`,
+    );
   }
 });
 app.injectWebSocket(server);
 
 // The timer: every 15 seconds, end paid orders the café didn't accept within 5 minutes
 // (the money is released), and drop orders that were started but never paid.
+// It also closes cafés whose closing time has come.
 // An accept that arrives late is refused even between two runs (acceptOrder checks the time).
 const TIMER_MS = 15_000;
 setInterval(() => {
-  Promise.all([expireOverdue(deps), abandonUnpaid(deps)]).catch((error: unknown) => {
+  Promise.all([
+    expireOverdue(deps),
+    abandonUnpaid(deps),
+    Promise.resolve().then(() => closeAtClosingTime(deps)),
+  ]).catch((error: unknown) => {
     console.error('The order timer failed', error);
   });
 }, TIMER_MS);
