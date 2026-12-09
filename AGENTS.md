@@ -14,6 +14,7 @@ Order a coffee from your seat; the café brings it to you. This repository holds
 - Run `npm install` at the repository root, never inside a workspace.
 - Add an Expo package from inside the app's folder: `cd apps/customer && npx expo install <package>`.
 - `npm run check` at the root type-checks every workspace.
+- Running the apps on the phones, building them and the demo: [BUILDING.md](BUILDING.md). Its last section says how Claude starts development or the demo.
 
 ---
 

@@ -15,24 +15,13 @@ Order a coffee from your seat, and the café brings it to you. A school project:
 You need Node 24 or newer (`node --version`); Node 26 LTS is what this was built with. The server runs its TypeScript files directly, which older Node versions can't.
 
 ```bash
-npm install                        # once, at the root
-npm run dev -w @shoot/server       # the server, on port 4000
-cd apps/customer && npx expo start --dev-client  # the customer app
-cd apps/seller && npx expo start --dev-client    # the seller app
+npm install    # once
+npm run dev    # the server and both apps
 ```
 
-Your phone and your computer must be on the same Wi-Fi. In development, the SMS code is always `123456`, and the seller app signs in with `seller@shoot.com` / `1234`.
-
-Both apps need a development build (they use native modules Expo Go doesn't have). Each app runs on both platforms:
-
-| | iPhone | Android |
-|---|---|---|
-| How to install | Plug the phone in, then `npx expo run:ios --device` in the app's folder. The first time, trust the developer in Settings → General → VPN & Device Management. | `npx eas-cli@latest build --profile development --platform android` in the app's folder, then install the APK from the link EAS prints. |
-| Then | Metro starts by itself. | `npx expo start --dev-client` in the app's folder. |
+Everything about running the apps, building them for the phones and the demo is in [BUILDING.md](BUILDING.md).
 
 There are no push notifications. The seller app rings for a new order (sound, vibration, banner) only while it's open; in the background or closed it stays silent, and shows the order when opened again. On the demo, keep the seller app open.
-
-A free Apple account allows at most 3 such apps on one iPhone, and they stop opening after 7 days. Then run `npx expo run:ios --device` again.
 
 The seller app no longer uses Firebase. If the seller's EAS project still has the old file variable, delete it: `npx eas-cli@latest env:delete --variable-name GOOGLE_SERVICES_JSON` in `apps/seller`.
 
@@ -45,7 +34,7 @@ STRIPE_SECRET_KEY=sk_test_…
 STRIPE_PUBLISHABLE_KEY=pk_test_…
 ```
 
-Then pay with the test card 4242 4242 4242 4242, any future date, any CVC. The card 4000 0000 0000 0002 is declined. Stripe's sheet is a native module: the customer app needs a development build (`npx expo run:ios --device` in `apps/customer`), not Expo Go.
+Then pay with the test card 4242 4242 4242 4242, any future date, any CVC. The card 4000 0000 0000 0002 is declined. Stripe's sheet is a native module: the customer app needs a development build (`npm run iphone:customer`), not Expo Go.
 
 ### Google Maps key (Android)
 
@@ -63,33 +52,6 @@ The maps on Android need a Google Maps API key; the iPhone uses Apple Maps witho
 4. Accept within 5 minutes, and the customer sees Preparing. Or decline with a reason, or let the 5 minutes run out: the customer isn't charged.
 
 `npm run check` type-checks every part.
-
-## Demo day
-
-On demo day nothing depends on the Wi-Fi: the laptop runs the server, and an HTTPS tunnel (ngrok, with a fixed address) makes it reachable from both phones, also on mobile data. All builds have that address inside: no `npx expo start` needed.
-
-**Once, on the laptop:** `ngrok config add-authtoken <token>` (the token from dashboard.ngrok.com, never in git). Claim your free fixed address under Domains, then put it in `server/.env.local` as `TUNNEL_URL=https://<your-address>.ngrok-free.dev`. The same address goes in the `demo` profile of `apps/customer/eas.json` and `apps/seller/eas.json` (`EXPO_PUBLIC_API_URL`), and in the iPhone commands below. They still hold the address of the account that made the last demo builds.
-
-**The builds** (rebuild the iPhone one at most 7 days before the demo: a free Apple account's apps stop opening after that):
-
-```bash
-# Android: APKs with the address inside. Download them from the links EAS prints.
-cd apps/seller && npx eas-cli@latest build --profile demo --platform android
-cd apps/customer && npx eas-cli@latest build --profile demo --platform android
-
-# iPhone: plugged in by cable, trusted in Settings → General → VPN & Device Management.
-cd apps/customer && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --device --configuration Release
-cd apps/seller && EXPO_PUBLIC_API_URL=<your TUNNEL_URL> npx expo run:ios --device --configuration Release
-```
-
-**On the day,** two terminals:
-
-```bash
-npm run start -w @shoot/server    # the server (prints the SMS code and the seller sign-in)
-npm run tunnel -w @shoot/server   # the tunnel to TUNNEL_URL; keep it open
-```
-
-Check the tunnel: `<your TUNNEL_URL>/config` in a browser answers `{"payments":…}` (ngrok shows a warning page first in browsers; the apps don't see it).
 
 ## Final test checklist
 
