@@ -7,7 +7,11 @@ import { HttpError } from '../errors.ts';
 // Customers' photos: the 2.4 selfie and spot photo, and E10's new spot photo. Each upload is
 // recorded with the customer who sent it, and with its order once one takes it (table
 // `uploads`). The design promises photos aren't kept: an order deletes its photos when it
-// ends.
+// ends, and a photo no order takes is deleted after UNUSED_LIFETIME_MS. That covers an
+// upload whose order was then refused (sold out, price changed, out of range).
+
+/** How long an upload may wait for its order: enough to finish checkout and pay. */
+export const UNUSED_LIFETIME_MS = 30 * 60_000;
 
 function iso(ms: number) {
   return new Date(ms).toISOString();
@@ -75,4 +79,15 @@ export async function deletePhotos(deps: Deps, deliveryJson: string) {
   for (const photo of [delivery.selfie, delivery.spot]) {
     await deletePhoto(deps, photo);
   }
+}
+
+/** The timer: deletes photos no order took within UNUSED_LIFETIME_MS. Returns how many. */
+export async function deleteUnusedUploads(deps: Deps): Promise<number> {
+  const rows = deps.db
+    .prepare('SELECT path FROM uploads WHERE order_id IS NULL AND created_at <= ?')
+    .all(iso(deps.now() - UNUSED_LIFETIME_MS)) as { path: string }[];
+  for (const { path: photo } of rows) {
+    await deletePhoto(deps, photo);
+  }
+  return rows.length;
 }

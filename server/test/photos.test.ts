@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
 
+import { deleteUnusedUploads } from '../src/domain/photos.ts';
 import { createTestApp, HERE, send, signInCustomer, uploadPhoto } from './helpers.ts';
 
+const MINUTE = 60_000;
+
 type App = ReturnType<typeof createTestApp>['app'];
+type Deps = ReturnType<typeof createTestApp>['deps'];
 
 /** An order from Casablanca with two photos. Espresso is sold out there. */
 function photoOrder(selfie: string, spot: string, itemId = 'saari-cappuccino') {
@@ -25,6 +31,9 @@ async function setup() {
 
 const order = (app: App, customer: string, body: unknown) =>
   send(app, 'POST', '/orders', body, customer);
+
+const onDisk = (deps: Deps, photo: string) =>
+  existsSync(path.join(deps.uploadsDir, path.basename(photo)));
 
 test('an order can only use photos its own customer uploaded', async () => {
   const { app, customer } = await setup();
@@ -48,6 +57,29 @@ test('a photo belongs to one order only', async () => {
 
   const one = await uploadPhoto(app, customer);
   assert.equal((await order(app, customer, photoOrder(one, one))).status, 400, 'selfie = spot');
+});
+
+test('photos of a refused order are deleted after 30 minutes; photos in an order stay', async () => {
+  const { app, deps, clock, customer } = await setup();
+  const selfie = await uploadPhoto(app, customer);
+  const spot = await uploadPhoto(app, customer);
+  const refused = await order(app, customer, photoOrder(selfie, spot, 'saari-espresso'));
+  assert.equal(refused.status, 409, 'espresso is sold out');
+
+  const usedSelfie = await uploadPhoto(app, customer);
+  const usedSpot = await uploadPhoto(app, customer);
+  assert.equal((await order(app, customer, photoOrder(usedSelfie, usedSpot))).status, 201);
+
+  clock.advance(29 * MINUTE);
+  assert.equal(await deleteUnusedUploads(deps), 0);
+  assert.ok(onDisk(deps, selfie));
+
+  clock.advance(2 * MINUTE);
+  assert.equal(await deleteUnusedUploads(deps), 2);
+  assert.equal(onDisk(deps, selfie), false);
+  assert.equal(onDisk(deps, spot), false);
+  assert.ok(onDisk(deps, usedSelfie));
+  assert.ok(onDisk(deps, usedSpot));
 });
 
 test('a new spot photo (E10) must be the customer’s own upload too', async () => {

@@ -57,7 +57,7 @@ export function fileRoutes(deps: Deps) {
    *
    * The file name is a random UUID, so nobody can guess another user's photo address. The
    * upload is recorded as this customer's: only their own orders can use it. The order
-   * deletes its photos when it ends.
+   * deletes its photos when it ends; a photo no order takes is deleted after 30 minutes.
    */
   app.post(
     '/uploads',

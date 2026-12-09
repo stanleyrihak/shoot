@@ -11,6 +11,7 @@ import { configProblems, loadConfig } from './config.ts';
 import { openDb } from './db/open.ts';
 import type { Deps } from './deps.ts';
 import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
+import { deleteUnusedUploads } from './domain/photos.ts';
 import { createFakePayments } from './payments/fake.ts';
 import { createStripePayments } from './payments/stripe.ts';
 import { createHub } from './realtime/hub.ts';
@@ -90,13 +91,16 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
 app.injectWebSocket(server);
 
 // The timer: every 15 seconds, end paid orders the café didn't accept within 5 minutes
-// (the money is released), and drop orders that were started but never paid.
+// (the money is released), drop orders that were started but never paid, and delete photos
+// that no order took within 30 minutes.
 // An accept that arrives late is refused even between two runs (acceptOrder checks the time).
 const TIMER_MS = 15_000;
 setInterval(() => {
-  Promise.all([expireOverdue(deps), abandonUnpaid(deps)]).catch((error: unknown) => {
-    console.error('The order timer failed', error);
-  });
+  Promise.all([expireOverdue(deps), abandonUnpaid(deps), deleteUnusedUploads(deps)]).catch(
+    (error: unknown) => {
+      console.error('The order timer failed', error);
+    },
+  );
 }, TIMER_MS);
 
 // Every 20 seconds, a ping on every live connection: the apps reconnect if it stops coming.
