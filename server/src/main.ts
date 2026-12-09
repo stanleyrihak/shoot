@@ -14,6 +14,8 @@ import { abandonUnpaid, expireOverdue } from './domain/orders.ts';
 import { deleteUnusedUploads } from './domain/photos.ts';
 import { createFakePayments } from './payments/fake.ts';
 import { createStripePayments } from './payments/stripe.ts';
+import type { Payments } from './payments/types.ts';
+import { withFakeCafes } from './payments/with-fake-cafes.ts';
 import { createHub } from './realtime/hub.ts';
 import { createTracker } from './realtime/tracker.ts';
 
@@ -32,10 +34,14 @@ const mediaDir = path.join(config.dataDir, 'media');
 mkdirSync(mediaDir, { recursive: true });
 
 // Stripe when there's a key (STRIPE_SECRET_KEY=sk_test_… in server/.env.local), otherwise
-// pretend payments, so the app works before anyone has a Stripe account.
-const payments = config.stripeSecretKey
-  ? createStripePayments(config.stripeSecretKey)
-  : createFakePayments();
+// pretend payments, so the app works before anyone has a Stripe account. In development with
+// Stripe, one test café still pays with pretend payments (FAKE_PAYMENTS_CAFE_ID in db/seed.ts).
+function choosePayments(): Payments {
+  if (!config.stripeSecretKey) return createFakePayments();
+  const stripe = createStripePayments(config.stripeSecretKey);
+  return config.production ? stripe : withFakeCafes(stripe, createFakePayments());
+}
+const payments = choosePayments();
 
 const db = openDb(path.join(config.dataDir, 'shoot.db'), {
   seedSellerPassword: config.seedSellerPassword,
@@ -77,7 +83,13 @@ const server = serve({ fetch: root.fetch, port: config.port, hostname: '0.0.0.0'
   }
   console.log(`  SMS code: ${config.fixedSmsCode || 'random, printed when sent'}`);
   console.log(
-    `  payments: ${config.stripeSecretKey ? 'Stripe' : 'fake (every payment goes through)'}`,
+    `  payments: ${
+      !config.stripeSecretKey
+        ? 'fake (every payment goes through)'
+        : config.production
+          ? 'Stripe'
+          : 'Stripe (BlueBell: fake, for testing)'
+    }`,
   );
   if (config.stripeSecretKey && !config.stripePublishableKey) {
     console.log('  ! STRIPE_PUBLISHABLE_KEY is missing: the app can’t show the payment sheet.');

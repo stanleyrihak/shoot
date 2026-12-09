@@ -37,6 +37,12 @@ const CAPPUCCINO = '/static/images/menu/cappuccino.jpg';
 const CROISSANT = '/static/images/menu/croissant.jpg';
 const ESPRESSO = '/static/images/menu/espresso.jpg';
 
+/**
+ * In development with Stripe on, this test café (BlueBell) still takes fake payments: one café
+ * to order from without Stripe, next to cafés that pay through Stripe. Never in production.
+ */
+export const FAKE_PAYMENTS_CAFE_ID = 'kampuskuppi';
+
 export const SEED_CAFES: SeedCafe[] = [
   {
     id: 'saaripaahtimo',

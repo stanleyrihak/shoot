@@ -2,6 +2,18 @@ import { randomUUID } from 'node:crypto';
 
 import type { Payments } from './types.ts';
 
+/** Pretend Stripe accounts start with this, real ones with only "acct_". */
+const FAKE_ACCOUNT_PREFIX = 'acct_fake_';
+
+/** A café's pretend account, when it takes fake payments. */
+export function fakeAccountFor(cafeId: string): string {
+  return `${FAKE_ACCOUNT_PREFIX}${cafeId}`;
+}
+
+export function isFakeAccount(accountId: string | null): boolean {
+  return accountId?.startsWith(FAKE_ACCOUNT_PREFIX) ?? false;
+}
+
 /**
  * Pretend payments, used when there's no Stripe key and in tests. Every payment is held at
  * once, except with Stripe's always-declining test card 0002. It remembers what it captured
@@ -61,7 +73,7 @@ export function createFakePayments() {
       releases.push(paymentId);
     },
     async createAccount() {
-      const accountId = `acct_fake_${randomUUID()}`;
+      const accountId = fakeAccountFor(randomUUID());
       accounts.set(accountId, false);
       return accountId;
     },

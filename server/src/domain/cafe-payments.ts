@@ -1,4 +1,6 @@
+import { FAKE_PAYMENTS_CAFE_ID } from '../db/seed.ts';
 import type { Deps } from '../deps.ts';
+import { fakeAccountFor } from '../payments/fake.ts';
 import type { CafeRow } from '../views.ts';
 
 /**
@@ -7,10 +9,14 @@ import type { CafeRow } from '../views.ts';
  * would otherwise go to Shoot's account instead of the café's.
  *
  * With fake payments (no Stripe key) every café can, on a pretend account: development and
- * the tests work without setting up Stripe, the service fee included.
+ * the tests work without setting up Stripe, the service fee included. In development with
+ * Stripe, one test café keeps a pretend account (FAKE_PAYMENTS_CAFE_ID), to test both side by
+ * side; main.ts sends its payments to the fake.
  */
 export function paymentAccountFor(deps: Deps, cafe: CafeRow): string | null {
-  if (!deps.config.stripeSecretKey) return cafe.stripe_account ?? `acct_fake_${cafe.id}`;
+  const { stripeSecretKey, production } = deps.config;
+  if (!stripeSecretKey) return cafe.stripe_account ?? fakeAccountFor(cafe.id);
+  if (!production && cafe.id === FAKE_PAYMENTS_CAFE_ID) return fakeAccountFor(cafe.id);
   return cafe.stripe_account && cafe.payments_ready === 1 ? cafe.stripe_account : null;
 }
 

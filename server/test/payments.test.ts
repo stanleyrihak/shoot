@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { createFakePayments } from '../src/payments/fake.ts';
+import { createFakePayments, fakeAccountFor } from '../src/payments/fake.ts';
+import { withFakeCafes } from '../src/payments/with-fake-cafes.ts';
 
 /** Every payment is on a café's own account; Shoot gets €0.10 of it. */
 const CAFE = 'acct_cafe';
@@ -48,4 +49,24 @@ test('like Stripe, a payment on a café’s account is only found on that accoun
   await assert.rejects(payments.capture(paymentId, null));
   await payments.capture(paymentId, CAFE);
   assert.deepEqual(payments.captures, [paymentId]);
+});
+
+test('with Stripe, a payment on a pretend account goes to the fake, the rest to Stripe', async () => {
+  // Two fakes, standing in for Stripe and the fake, to see which one each call reaches.
+  const stripe = createFakePayments();
+  const fake = createFakePayments();
+  const payments = withFakeCafes(stripe, fake);
+  const pretend = { accountId: fakeAccountFor('kampuskuppi'), feeCents: 10 };
+
+  const onFake = await payments.reserve(300, 'stripe', pretend);
+  const onStripe = await payments.reserve(470, 'stripe', ON_CAFE);
+  await payments.capture(onFake.paymentId, pretend.accountId);
+  await payments.capture(onStripe.paymentId, CAFE);
+  assert.deepEqual(fake.captures, [onFake.paymentId]);
+  assert.deepEqual(stripe.captures, [onStripe.paymentId]);
+
+  // New café accounts are always Stripe's.
+  await payments.createAccount({ name: 'Café', email: 'cafe@example.com' });
+  assert.equal(stripe.accounts.size, 1);
+  assert.equal(fake.accounts.size, 0);
 });

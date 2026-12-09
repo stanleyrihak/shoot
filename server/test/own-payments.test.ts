@@ -118,6 +118,13 @@ test('fake payments: a café without an account takes orders on a pretend one', 
   assert.equal(payment.stripeAccountId, 'acct_fake_kampuskuppi');
 });
 
+// SantaMonica, a test café without an account. Checked before range, so 350 m away is fine.
+const SANTA_MONICA = {
+  ...CAPPUCCINO,
+  cafeId: 'torikahvila-ruska',
+  lines: [{ itemId: 'ruska-cappuccino', quantity: 1 }],
+};
+
 test('Stripe: only a café whose own account can take payments takes orders', async () => {
   // A Stripe key in the configuration; the payments themselves stay fake in tests.
   const { app, deps } = createTestApp({ STRIPE_SECRET_KEY: 'sk_test_only_a_test' });
@@ -133,8 +140,8 @@ test('Stripe: only a café whose own account can take payments takes orders', as
       .takesPayments;
 
   // No account at all: the money would go to Shoot's account, so no order.
-  assert.equal(await takes('kampuskuppi'), false);
-  assert.deepEqual(await refused(FILTER), [409, 'cafe_not_ready']);
+  assert.equal(await takes('torikahvila-ruska'), false);
+  assert.deepEqual(await refused(SANTA_MONICA), [409, 'cafe_not_ready']);
 
   // An account, but Stripe doesn't let it take payments yet (onboarding not finished).
   const setAccount = deps.db.prepare(
@@ -150,4 +157,26 @@ test('Stripe: only a café whose own account can take payments takes orders', as
   assert.equal(created.status, 201);
   const { payment } = (await created.json()) as Placed;
   assert.equal(payment.stripeAccountId, 'acct_saari');
+});
+
+test('Stripe in development: BlueBell keeps fake payments, to test without Stripe', async () => {
+  const { app } = createTestApp({ STRIPE_SECRET_KEY: 'sk_test_only_a_test' });
+  await send(app, 'GET', `/cafes?latitude=${HERE.latitude}&longitude=${HERE.longitude}`);
+  const customer = await signInCustomer(app);
+  const created = await send(app, 'POST', '/orders', FILTER, customer);
+  assert.equal(created.status, 201);
+  const { order, payment } = (await created.json()) as Placed;
+  assert.equal(payment.stripeAccountId, 'acct_fake_kampuskuppi');
+  assert.equal(order.serviceFeeCents, serviceFeeCents(300));
+});
+
+test('Stripe in production: BlueBell is a café like any other', async () => {
+  const { app } = createTestApp({
+    STRIPE_SECRET_KEY: 'sk_live_only_a_test',
+    NODE_ENV: 'production',
+  });
+  const cafe = (await (await send(app, 'GET', '/cafes/kampuskuppi')).json()) as {
+    takesPayments: boolean;
+  };
+  assert.equal(cafe.takesPayments, false);
 });
